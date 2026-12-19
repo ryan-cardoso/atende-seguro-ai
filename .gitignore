@@ -18,7 +18,9 @@ dist/
 # Banco de dados local e caches
 *.db
 *.db-journal
-*.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite*
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/

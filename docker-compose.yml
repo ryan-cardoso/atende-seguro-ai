@@ -1,0 +1,21 @@
+services:
+  atendeseguro:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: atendeseguro-ai:latest
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # O SQLite fica no volume persistente; a pasta data/knowledge_bases vem da imagem.
+      DATABASE_PATH: /app/data/sqlite/atendeseguro.db
+    volumes:
+      - atendeseguro_sqlite:/app/data/sqlite
+    restart: unless-stopped
+
+volumes:
+  atendeseguro_sqlite:
+    name: atendeseguro_sqlite

@@ -1,0 +1,35 @@
+# Controle de versão e metadados
+.git
+.gitignore
+.github
+
+# Ambientes virtuais e caches Python
+.venv
+venv
+__pycache__
+*.py[cod]
+*.egg-info
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+htmlcov
+
+# Segredos e bancos de dados locais
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite*
+*.pem
+*.key
+
+# Documentação, screenshots e artefatos de desenvolvimento
+docs/screenshots
+tests
+README.md
+iniciar.bat
+docker-compose.yml
