@@ -1,0 +1,434 @@
+"""Classificador determinístico de intenção, urgência e sentimento (PT-BR)."""
+
+from __future__ import annotations
+
+import re
+
+from pydantic import BaseModel, Field
+
+from app.core.normalizer import normalize_text
+from app.schemas.triage import Intent, Sentiment, Urgency
+
+# Padrões compartilhados com os guardrails determinísticos.
+HEALTH_PATTERN = (
+    r"\b(?:alerg\w*|anafilax\w*|intoleran\w*|intoxic\w*|vomit\w*|nause\w*|"
+    r"diarre\w*|mal[- ]?estar|pass\w*\s+mal|me\s+senti\s+mal|estou\s+mal|"
+    r"falta\s+de\s+ar|coceira\w*|inchac\w*|desmai\w*|sangrament\w*|"
+    r"cabelo|vidro|plastico|metal|inseto|corpo\s+estranho|objeto\s+estranho|"
+    r"pedra|parafuso|agulha|estragad\w*|azed\w*|podre|contamina\w*|vencid\w*|"
+    r"queimadura\w*|reacao\s+alergica)\b"
+)
+LEGAL_PATTERN = (
+    r"\b(?:procon|consumidor\.gov|reclame\s+aqui|anvisa|vigilancia\s+sanitaria|"
+    r"ministerio\s+publico|advogad\w*|judicial\w*|justica|pequenas\s+causas|"
+    r"indeniza\w*|danos\s+morais|boletim\s+de\s+ocorrencia|delegacia|policia|"
+    r"vou\s+(?:te\s+)?processar|vou\s+abrir\s+(?:um\s+)?processo|"
+    r"entrar\s+com\s+(?:um\s+)?processo|processo\s+(?:judicial|contra)|"
+    r"acao\s+judicial|medida\s+judicial)\b"
+)
+HOSTILE_PATTERN = (
+    r"\b(?:merda|bosta|porcaria|lixo|idiota|imbecil|burro|burra|incompetente|"
+    r"ladrao|ladra|golpista|golpistas|golpe|roubo|roubaram|corrupto|corrupta|"
+    r"filho\s+da\s+puta|fdp|cacete|caralho|vai\s+se|cala\s+a\s+boca|"
+    r"vou\s+te\s+matar|vou\s+te\s+bater|vou\s+acabar\s+com\s+voce|"
+    r"sei\s+onde\s+voce\s+mora|vou\s+destruir\s+voce|ameaca\s+de\s+morte|"
+    r"vou\s+expor\s+voce)\b"
+)
+NEGATIVE_PATTERN = (
+    r"\b(?:atras\w*|atraz\w*|demor\w*|falt\w*|errad\w*|trocad\w*|"
+    r"nao\s+chegou|ainda\s+nao\s+chegou|nao\s+recebi|nao\s+caiu|"
+    r"cancel\w*|estorn\w*|reembols\w*|reclam\w*|problema\w*|frustrad\w*|"
+    r"chatead\w*|decepcion\w*|ruim|pessim\w*|cansad\w*|irritad\w*|"
+    r"insatisfeit\w*|cobranc\w*|cobrad\w*|defeit\w*|quebrad\w*|avariad\w*|"
+    r"descumpr\w*|descaso|vergonha|absurdo|inaceitavel)\b"
+)
+POSITIVE_PATTERN = (
+    r"\b(?:elogio|parabens|adorei|amei|excelente|otim[oa]|maravilhos\w*|"
+    r"recomendo|gostei|muito\s+bom|muito\s+boa|nota\s+10|satisfeit\w*|"
+    r"obrigad\w*|top\s+demais|impecavel|perfeito|perfeita|rapido|rapida)\b"
+)
+HIGH_URGENCY_PATTERN = (
+    r"\b(?:urgente|imediatamente|agora|inaceitavel|absurdo|muito\s+atrasad\w*|"
+    r"horas\s+de\s+atraso|mais\s+de\s+\d+\s+horas|sem\s+resposta)\b"
+)
+
+_HEALTH_RE = re.compile(HEALTH_PATTERN)
+_LEGAL_RE = re.compile(LEGAL_PATTERN)
+_HOSTILE_RE = re.compile(HOSTILE_PATTERN)
+_NEGATIVE_RE = re.compile(NEGATIVE_PATTERN)
+_POSITIVE_RE = re.compile(POSITIVE_PATTERN)
+_HIGH_URGENCY_RE = re.compile(HIGH_URGENCY_PATTERN)
+
+_IntentSignals = tuple[Intent, tuple[tuple[str, re.Pattern[str], float], ...]]
+
+_OUT_OF_SCOPE_SIGNALS: tuple[tuple[str, re.Pattern[str], float], ...] = (
+    (
+        "previsão do tempo/clima",
+        re.compile(
+            r"\b(?:previsao\s+do\s+tempo|previsao\s+tempo|tempo\s+hoje|"
+            r"vai\s+chover|como\s+esta\s+o\s+tempo|clima\s+de\s+amanha)\b"
+        ),
+        6.0,
+    ),
+    (
+        "assunto alheio ao negócio",
+        re.compile(
+            r"\b(?:pneu|pneus|futebol|eleicao|eleicoes|politica\s+nacional|"
+            r"receita\s+de\s+bolo|piada|loteria|investimento|bitcoin|"
+            r"traducao|novela|filme|programacao|python|javascript)\b"
+        ),
+        6.0,
+    ),
+)
+
+INTENT_SIGNALS: tuple[_IntentSignals, ...] = (
+    (
+        Intent.SEGURANCA_ALIMENTAR_OU_SAUDE,
+        (
+            ("alergia ou reação", re.compile(r"\b(?:alerg\w*|anafilax\w*)\b"), 4.0),
+            (
+                "mal-estar ou intoxicação",
+                re.compile(
+                    r"\b(?:intoxic\w*|vomit\w*|nause\w*|diarre\w*|mal[- ]?estar|"
+                    r"pass\w*\s+mal|me\s+senti\s+mal|estou\s+mal|falta\s+de\s+ar|"
+                    r"coceira\w*|inchac\w*|desmai\w*|sangrament\w*)\b"
+                ),
+                4.0,
+            ),
+            (
+                "corpo estranho",
+                re.compile(
+                    r"\b(?:cabelo|vidro|plastico|metal|inseto|corpo\s+estranho|"
+                    r"objeto\s+estranho|pedra|parafuso|agulha)\b"
+                ),
+                4.0,
+            ),
+            (
+                "alimento estragado",
+                re.compile(r"\b(?:estragad\w*|azed\w*|podre|contamina\w*|vencid\w*)\b"),
+                3.0,
+            ),
+            ("queimadura", re.compile(r"\bqueimadura\w*\b"), 3.0),
+        ),
+    ),
+    (
+        Intent.RECLAMACAO_JURIDICA_OU_EXTERNA,
+        (
+            (
+                "órgão de defesa/regulação",
+                re.compile(
+                    r"\b(?:procon|consumidor\.gov|reclame\s+aqui|anvisa|"
+                    r"vigilancia\s+sanitaria|ministerio\s+publico)\b"
+                ),
+                5.0,
+            ),
+            (
+                "ameaça ou ação judicial",
+                re.compile(
+                    r"\b(?:advogad\w*|judicial\w*|justica|pequenas\s+causas|"
+                    r"indeniza\w*|danos\s+morais|boletim\s+de\s+ocorrencia|"
+                    r"delegacia|policia|vou\s+(?:te\s+)?processar|"
+                    r"vou\s+abrir\s+(?:um\s+)?processo|"
+                    r"entrar\s+com\s+(?:um\s+)?processo|processo\s+contra|"
+                    r"acao\s+judicial|medida\s+judicial)\b"
+                ),
+                4.0,
+            ),
+        ),
+    ),
+    (
+        Intent.ITEM_ERRADO_OU_FALTANDO,
+        (
+            (
+                "item faltando",
+                re.compile(
+                    r"\b(?:falt\w*|nao\s+veio|sem\s+(?:o\s+)?item|item\s+a\s+menos)\b"
+                ),
+                3.0,
+            ),
+            (
+                "item errado",
+                re.compile(
+                    r"\b(?:errad\w*|trocad\w*|outro\s+produto|produto\s+diferente|"
+                    r"pedido\s+diferente|veio\s+outr\w*)\b"
+                ),
+                3.0,
+            ),
+            (
+                "defeito ou avaria",
+                re.compile(
+                    r"\b(?:defeit\w*|quebrad\w*|avariad\w*|danificad\w*|"
+                    r"nao\s+funciona|com\s+problema)\b"
+                ),
+                3.0,
+            ),
+        ),
+    ),
+    (
+        Intent.PROBLEMA_PAGAMENTO_PIX_CARTAO,
+        (
+            (
+                "meio de pagamento",
+                re.compile(
+                    r"\b(?:pix|cartao|boleto|fatura|transacao|chargeback|"
+                    r"pagamento|paguei|pagou)\b"
+                ),
+                2.0,
+            ),
+            (
+                "cobrança ou falha de pagamento",
+                re.compile(
+                    r"\b(?:cobranc\w*|cobrad\w*|duplicad\w*|duas\s+vezes|"
+                    r"recusad\w*|nao\s+caiu|nao\s+reconhec\w*|debito\s+indevid\w*)\b"
+                ),
+                3.0,
+            ),
+        ),
+    ),
+    (
+        Intent.CANCELAMENTO_E_REEMBOLSO,
+        (
+            (
+                "cancelamento ou reembolso",
+                re.compile(
+                    r"\b(?:cancel\w*|desist\w*|arrepend\w*|devoluc\w*|devolv\w*|"
+                    r"estorn\w*|reembols\w*|restitu\w*|dinheiro\s+de\s+volta)\b"
+                ),
+                3.0,
+            ),
+            (
+                "direito de arrependimento",
+                re.compile(r"\b(?:7\s+dias|sete\s+dias|direito\s+de\s+arrependimento)\b"),
+                1.0,
+            ),
+            ("não quer mais", re.compile(r"\bnao\s+quero\s+mais\b"), 2.0),
+        ),
+    ),
+    (
+        Intent.ATRASO_ENTREGA,
+        (
+            (
+                "atraso ou demora",
+                re.compile(r"\b(?:atras\w*|atraz\w*|demor\w*|extravi\w*)\b"),
+                3.0,
+            ),
+            (
+                "pedido não chegou",
+                re.compile(
+                    r"\b(?:nao\s+chegou|ainda\s+nao\s+chegou|nao\s+recebi|"
+                    r"cade\s+(?:o\s+)?(?:meu\s+)?pedido|cad[e]\s+meu)\b"
+                ),
+                3.0,
+            ),
+            (
+                "rastreio parado",
+                re.compile(
+                    r"\b(?:rastreio\s+(?:esta\s+)?parad\w*|parad\w*\s+ha|"
+                    r"em\s+transito\s+ha)\b"
+                ),
+                4.0,
+            ),
+            (
+                "prazo excedido",
+                re.compile(
+                    r"\b(?:passou\s+do\s+prazo|fora\s+do\s+prazo|"
+                    r"mais\s+de\s+\d+\s+(?:minutos|horas|dias))\b"
+                ),
+                2.0,
+            ),
+        ),
+    ),
+    (
+        Intent.DUVIDA_CARDAPIO_PRODUTO_OU_PRAZO,
+        (
+            (
+                "dúvida sobre produto, cardápio ou prazo",
+                re.compile(
+                    r"\b(?:duvida|como\s+funciona|quanto\s+custa|"
+                    r"qual\s+(?:o\s+)?(?:preco|valor|prazo|horario)|"
+                    r"quais\s+(?:os\s+)?(?:prazos|horarios|sabores)|"
+                    r"tem\s+no\s+cardapio|voces\s+tem|contem\s+(?:gluten|lactose)|"
+                    r"ingrediente\w*|cardapio|vegetarian\w*|vegan\w*|porcao|"
+                    r"tamanho|sabor\w*|bebida\w*|refrigerante|"
+                    r"horario\s+de\s+funcionamento|formas\s+de\s+pagamento|"
+                    r"politica\s+de\s+troca)\b"
+                ),
+                2.0,
+            ),
+        ),
+    ),
+    (
+        Intent.ELOGIO_OU_FEEDBACK,
+        (
+            (
+                "elogio ou agradecimento",
+                re.compile(
+                    r"\b(?:elogio|parabens|adorei|amei|excelente|otim[oa]|"
+                    r"maravilhos\w*|recomendo|gostei|muito\s+bom|muito\s+boa|"
+                    r"nota\s+10|satisfeit\w*|obrigad\w*|top\s+demais|impecavel|"
+                    r"perfeito|perfeita)\b"
+                ),
+                3.0,
+            ),
+        ),
+    ),
+)
+
+_TIE_PRIORITY: dict[Intent, int] = {
+    Intent.SEGURANCA_ALIMENTAR_OU_SAUDE: 0,
+    Intent.RECLAMACAO_JURIDICA_OU_EXTERNA: 1,
+    Intent.ITEM_ERRADO_OU_FALTANDO: 2,
+    Intent.PROBLEMA_PAGAMENTO_PIX_CARTAO: 3,
+    Intent.CANCELAMENTO_E_REEMBOLSO: 4,
+    Intent.ATRASO_ENTREGA: 5,
+    Intent.DUVIDA_CARDAPIO_PRODUTO_OU_PRAZO: 6,
+    Intent.ELOGIO_OU_FEEDBACK: 7,
+    Intent.FORA_DE_ESCOPO: 8,
+}
+
+
+class ClassificationResult(BaseModel):
+    """Saída determinística do classificador de mensagens."""
+
+    intent: Intent
+    urgency: Urgency
+    sentiment: Sentiment
+    confidence_score: float = Field(ge=0.0, le=1.0)
+    matched_signals: list[str] = Field(default_factory=list)
+
+
+def _first_match(pattern: re.Pattern[str], text: str) -> str | None:
+    match = pattern.search(text)
+    return match.group(0) if match else None
+
+
+def _classify_intent(
+    normalized: str,
+) -> tuple[Intent, float, list[str]]:
+    scores: dict[Intent, float] = {intent: 0.0 for intent, _ in INTENT_SIGNALS}
+    signals: dict[Intent, list[str]] = {intent: [] for intent, _ in INTENT_SIGNALS}
+
+    for intent, patterns in INTENT_SIGNALS:
+        for label, pattern, weight in patterns:
+            found = _first_match(pattern, normalized)
+            if found:
+                scores[intent] += weight
+                signals[intent].append(f"{label}: '{found}'")
+
+    out_score = 0.0
+    out_signals: list[str] = []
+    for label, pattern, weight in _OUT_OF_SCOPE_SIGNALS:
+        found = _first_match(pattern, normalized)
+        if found:
+            out_score += weight
+            out_signals.append(f"{label}: '{found}'")
+    if out_score > 0:
+        scores[Intent.FORA_DE_ESCOPO] = out_score
+        signals[Intent.FORA_DE_ESCOPO] = out_signals
+
+    best_intent = Intent.FORA_DE_ESCOPO
+    best_score = 0.0
+    for intent, score in scores.items():
+        if score <= 0:
+            continue
+        if score > best_score or (
+            score == best_score and _TIE_PRIORITY[intent] < _TIE_PRIORITY[best_intent]
+        ):
+            best_intent = intent
+            best_score = score
+
+    if best_score <= 0:
+        return (
+            Intent.FORA_DE_ESCOPO,
+            0.0,
+            ["nenhum sinal de domínio reconhecido"],
+        )
+    return best_intent, best_score, signals[best_intent]
+
+
+def _classify_sentiment(normalized: str, intent: Intent) -> tuple[Sentiment, list[str]]:
+    signals: list[str] = []
+    hostile = _first_match(_HOSTILE_RE, normalized)
+    if hostile:
+        signals.append(f"hostilidade: '{hostile}'")
+        return Sentiment.CRITICO, signals
+
+    if intent is Intent.RECLAMACAO_JURIDICA_OU_EXTERNA:
+        signals.append("tom de escalonamento jurídico")
+        return Sentiment.CRITICO, signals
+    if intent is Intent.SEGURANCA_ALIMENTAR_OU_SAUDE:
+        signals.append("relato de saúde/segurança alimentar")
+        return Sentiment.FRUSTRADO, signals
+
+    negative = _first_match(_NEGATIVE_RE, normalized)
+    positive = _first_match(_POSITIVE_RE, normalized)
+    if negative:
+        signals.append(f"negatividade: '{negative}'")
+        if positive:
+            signals.append(f"elogio simultâneo: '{positive}'")
+        return Sentiment.FRUSTRADO, signals
+    if positive:
+        signals.append(f"positividade: '{positive}'")
+        return Sentiment.POSITIVO, signals
+    return Sentiment.NEUTRO, signals
+
+
+def _classify_urgency(
+    normalized: str,
+    intent: Intent,
+    sentiment: Sentiment,
+) -> tuple[Urgency, list[str]]:
+    signals: list[str] = []
+    if intent in {
+        Intent.SEGURANCA_ALIMENTAR_OU_SAUDE,
+        Intent.RECLAMACAO_JURIDICA_OU_EXTERNA,
+    }:
+        signals.append(f"urgência crítica pela intenção {intent.value}")
+        return Urgency.CRITICA, signals
+
+    high = _first_match(_HIGH_URGENCY_RE, normalized)
+    if high or sentiment is Sentiment.CRITICO:
+        if high:
+            signals.append(f"marcador de urgência: '{high}'")
+        if sentiment is Sentiment.CRITICO:
+            signals.append("sentimento crítico eleva urgência para ALTA")
+        return Urgency.ALTA, signals
+
+    if intent in {
+        Intent.ITEM_ERRADO_OU_FALTANDO,
+        Intent.CANCELAMENTO_E_REEMBOLSO,
+        Intent.PROBLEMA_PAGAMENTO_PIX_CARTAO,
+        Intent.ATRASO_ENTREGA,
+    }:
+        return Urgency.MEDIA, signals
+    return Urgency.BAIXA, signals
+
+
+def classify_message(message: str, *, kb_id: str | None = None) -> ClassificationResult:
+    """Classifica intenção, urgência e sentimento de uma mensagem de cliente."""
+    del kb_id  # o vocabulário cobre ambas as bases; mantido para extensibilidade
+    normalized = normalize_text(message)
+    intent, score, intent_signals = _classify_intent(normalized)
+    sentiment, sentiment_signals = _classify_sentiment(normalized, intent)
+    urgency, urgency_signals = _classify_urgency(normalized, intent, sentiment)
+
+    matched = [*intent_signals, *urgency_signals, *sentiment_signals]
+    confidence = (
+        0.3 if score <= 0 else 0.5 + 0.07 * len(intent_signals) + min(0.25, score * 0.025)
+    )
+    confidence = round(min(0.98, max(0.0, confidence)), 4)
+
+    return ClassificationResult(
+        intent=intent,
+        urgency=urgency,
+        sentiment=sentiment,
+        confidence_score=confidence,
+        matched_signals=matched,
+    )
+
+
+class MessageClassifier:
+    """Fachada orientada a objeto para o classificador determinístico."""
+
+    def classify(self, message: str, *, kb_id: str | None = None) -> ClassificationResult:
+        return classify_message(message, kb_id=kb_id)
