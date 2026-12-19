@@ -47,22 +47,43 @@ _HEALTH_RE = re.compile(HEALTH_PATTERN)
 _LEGAL_RE = re.compile(LEGAL_PATTERN)
 _HOSTILE_RE = re.compile(HOSTILE_PATTERN)
 _DUPLICATE_CHARGE_RE = re.compile(
-    r"\b(?:cobranc\w*\s+(?:em\s+)?duplic\w*|duplicidade\s+(?:de\s+)?cobranc\w*|"
-    r"cobr\w*\s+(?:\w+\s+){0,4}duas\s+vezes|pagamento\s+duplic\w*|"
-    r"pix\s+duplic\w*|duas\s+vezes\s+no\s+(?:cartao|pix)|"
-    r"(?:cartao|pix|boleto|fatura|debito|credito)\s+(?:\w+\s+){0,3}duas\s+vezes)\b"
+    r"\b(?:"
+    r"cobranc\w*\s+(?:em\s+)?duplic\w*|"
+    r"duplicidade\s+(?:de\s+)?cobranc\w*|"
+    r"cobr\w*\s+(?:\w+\s+){0,4}duas\s+vezes|"
+    r"pagamento\s+duplic\w*|"
+    r"pix\s+duplic\w*|"
+    r"duas\s+vezes\s+no\s+(?:cartao|pix)|"
+    r"(?:cartao|pix|boleto|fatura|debito|credito|conta)\s+(?:\w+\s+){0,4}duas\s+vezes|"
+    r"duas\s+vezes\s+(?:da|de|na|no|em)\s+(?:minha\s+)?(?:conta|cartao|pix)|"
+    r"cobr\w*\s+de\s+novo|"
+    r"descontou\s+duas|descont\w*\s+duas|"
+    r"duplicad\w*"
+    r")\b",
+    re.IGNORECASE,
 )
 
 # Negação calma: o cliente diz que NÃO vai acionar órgão/procedimento, apenas
 # quer informação. Exemplos: "não vou no procon não", "não passei mal nem nada",
-# "calma, só quero saber do pedido". Essas frases evitam falso positivo.
+# "calma, só quero saber do pedido", "não quero briga", "sem querer reclamar".
+# Essas frases evitam falso positivo — exceto quando há risco real à saúde
+# (alimento azedo/estragado/podre/cheiro ruim/mofo), que nunca é suprimido.
 _NEGATION_CALMA_RE = re.compile(
     r"\b(?:calma[,!]?\s*(?:não|nao)|"
     r"não\s+(?:vou|vou\s+no|chamar|acionar|procurar|registrar|abrir)|"
     r"nao\s+(?:vou|vou\s+no|chamar|acionar|procurar|registrar|abrir)|"
     r"não\s+passei\s+mal|nao\s+passei\s+mal|"
     r"não\s+(?:estou|estava)\s+mal|nao\s+(?:estou|estava)\s+mal|"
-    r"nem\s+nada|só\s+quero|so\s+quero)\b"
+    r"nem\s+nada|só\s+quero|so\s+quero|nao\s+quero\s+briga|"
+    r"sem\s+querer\s+reclamar)\b"
+)
+
+# Problemas de alimento que indicam risco à saúde/segurança e nunca podem ser
+# suprimidos por uma negação calma do tipo "não quero briga / sem querer reclamar"
+# quando há risco real (azedo, estragado, podre, cheiro ruim, mofo).
+_HEALTH_ALIMENTO_RE = re.compile(
+    r"\b(?:azed\w*|estragad\w*|podre|cheiro\s+ruim|mofo|mofado|vencid\w*|"
+    r"contamina\w*)\b"
 )
 
 # Ameaça condicional: "se ... então ...", "caso contrário", "senão".
@@ -164,9 +185,17 @@ def evaluate_guardrails(
     health_match = _HEALTH_RE.search(normalized)
     if health_match:
         # Negação calma sem ameaça condicional evita falso positivo de saúde.
+        # Frases do tipo "não quero briga / sem querer reclamar" NÃO suprimem a
+        # trava quando há problema real de alimento (azedo, estragado, podre,
+        # cheiro ruim, mofo): risco à saúde prevalece sobre qualquer negação
+        # suave do cliente.
         negation_calma = _NEGATION_CALMA_RE.search(normalized) is not None
         ameaca_condicional = _CONDICIONAL_AMACA_RE.search(normalized) is not None
-        if negation_calma and not ameaca_condicional:
+        problema_alimento = _HEALTH_ALIMENTO_RE.search(normalized) is not None
+        # Suprime apenas se houver negação calma, sem ameaça condicional, e não
+        # houver problema real de alimento (que nunca é suprimido).
+        suprime_saude = negation_calma and not ameaca_condicional and not problema_alimento
+        if suprime_saude:
             pass  # falso positivo evitado
         else:
             health_ref = _TRIGGER_KB_RULES.get(kb_id or "", {}).get(

@@ -163,24 +163,42 @@ class TriageService:
         normalized_message = normalize_text(request.message)
         injection = detect_prompt_injection(request.message)
 
-        # 3. Classificação determinística (intenção, urgência e sentimento).
-        #    Executada antes da busca para detectar multi-intenção e usar
-        #    busca diversificada quando necessário.
+        # 3. Busca RAG preliminar para obter códigos de política como sinal de
+        #    apoio ao classificador (fallback semântico via RAG quando nenhuma
+        #    regra lexical forte dispara). Para tentativas de prompt injection
+        #    não se aplica o fallback semântico: a intenção deve ficar como
+        #    FORA_DE_ESCOPO e o guardrail de injection cuida do bloqueio.
+        preliminary = self.retriever.search(
+            kb_id, normalized_message, top_k=self.settings.top_k
+        )
+        if injection.detected:
+            preliminary_policy_codes: list[str] = []
+        else:
+            # Considera apenas trechos acima do limiar de relevância (0.18),
+            # evitando que o fallback semântico seja acionado por scores baixos
+            # do BM25/n-grama que não representam realmente o assunto.
+            preliminary_policy_codes = [
+                chunk.policy_code
+                for chunk in preliminary
+                if chunk.policy_code and chunk.score >= threshold
+            ]
+
+        # 4. Classificação determinística (intenção, urgência e sentimento).
         classification: ClassificationResult = classify_message(
-            request.message, kb_id=kb_id
+            request.message,
+            kb_id=kb_id,
+            retrieved_policy_codes=preliminary_policy_codes,
         )
 
-        # 4. Busca RAG na base selecionada. Quando há múltiplas intenções
-        #    (ex.: atraso + item faltando), busca diversificada garante
-        #    trechos de todos os tópicos relevantes.
+        # 5. Busca final para citações. Quando há múltiplas intenções,
+        #    busca diversificada garante trechos de todos os tópicos;
+        #    caso contrário reusa a busca preliminar já feita.
         if classification.secondary_intents:
             retrieved = self.retriever.search_diverse(
                 kb_id, normalized_message, top_k=self.settings.top_k
             )
         else:
-            retrieved = self.retriever.search(
-                kb_id, normalized_message, top_k=self.settings.top_k
-            )
+            retrieved = preliminary
         retrieval_top_score = retrieved[0].score if retrieved else 0.0
         citations = self._citations_from_retrieval(retrieved, threshold)
 

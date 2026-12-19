@@ -48,7 +48,33 @@ O entregador deve aguardar no endereço por, no máximo, **10 minutos** e tentar
 - Encaminhar à gerência qualquer caso com mais de 60 minutos de atraso ou reincidência do mesmo cliente.
 - Tratar o cliente com empatia, sem justificativas genéricas ou promessas que não possam ser cumpridas.
 
-## 6. Perguntas frequentes
+## 6. Pedido marcado como entregue sem recebimento
+
+Quando o cliente informa que o aplicativo ou o entregador marcou o pedido como "entregue", mas ele **não recebeu nada** — ou recebeu em endereço, vizinho ou portaria errada — o atendente deve:
+
+1. Confirmar o número do pedido, o endereço de entrega cadastrado e o status real no sistema (foto da etiqueta, GPS e assinatura do entregador, quando disponíveis).
+2. Verificar se a entrega foi feita no endereço correto, na portaria do prédio ou com um vizinho, e se há comprovante de recebimento (foto, código ou nome de quem recebeu).
+3. Se não houver comprovante de recebimento pelo cliente ou por pessoa autorizada, considerar o pedido como **não entregue** e oferecer:
+   - **reenvio do pedido** (ou dos itens faltantes) sem custo adicional; ou
+   - **estorno integral** do valor pago, dentro da alçada automática de até R$ 80,00 (acima disso, aprovação de supervisor).
+4. Registrar no ticket a investigação feita, o comprovante (ou ausência dele) e a opção escolhida pelo cliente.
+5. Caso haja suspeita de entrega em endereço completamente diferente ou repetição do mesmo problema com o mesmo entregador/região, encaminhar à gerência para apuração logística.
+
+O cliente nunca deve ser responsabilizado por uma entrega que ele não comprovou ter recebido.
+
+## 7. Alimento entregue frio ou fora da temperatura adequada
+
+Quando o cliente relata que o alimento chegou **frio, gelado, murchou ou fora da temperatura adequada** (ex.: "chegou frio", "chegou gelado", "não dá nem pra comer", "murchou"):
+
+1. Acolher o relato com empatia e confirmar o item afetado e o horário de entrega.
+2. Verificar o tempo de entrega real versus o prazo e se houve atraso do entregador.
+3. Oferecer, conforme preferência do cliente e dentro da alçada automática:
+   - **reenvio do item/pedido quente** (quando houver viabilidade e a cozinha estiver aberta); ou
+   - **estorno do valor do item afetado** ou do pedido, quando o cliente preferir.
+4. Não oferecer apenas cupom como substituição sem o consentimento do cliente.
+5. Se o relato vier acompanhado de sinais de risco à saúde (alimento azedo, estragado, cheiro ruim, mofo ou cliente relatando mal-estar), aplicar imediatamente o protocolo de tolerância zero da política **[POL-SEG-01]** e escalonar para a Gerência de Qualidade.
+
+## 8. Perguntas frequentes
 
 **"Meu pedido está atrasado, posso cancelar?"**
 Se o pedido ainda não saiu para entrega e o atraso supera 20 minutos do prazo máximo, o cancelamento integral é permitido sem custo. Se já saiu, ofereça o cupom de R$ 15,00 e informe a posição do entregador.
@@ -58,3 +84,9 @@ Sim, há tolerância de 20 minutos adicionais em chuva intensa. Acima disso, apl
 
 **"O entregador pode esperar mais de 10 minutos?"**
 Não. A espera máxima é de 10 minutos, com pelo menos duas tentativas de contato telefônico.
+
+**"O app diz entregue, mas eu não recebi. O que fazer?"**
+Informe o número do pedido que vamos verificar o comprovante de entrega. Se não houver comprovante de recebimento por você ou pessoa autorizada, oferecemos o reenvio sem custo ou o estorno integral do valor pago.
+
+**"A comida chegou fria, posso trocar?"**
+Sim. Oferecemos o reenvio do item quente (quando viável) ou o estorno do valor do item afetado/do pedido, conforme sua preferência. Se a comida estiver azeda, estragada ou com cheiro ruim, informe imediatamente para que acionemos nossa gerência de qualidade.

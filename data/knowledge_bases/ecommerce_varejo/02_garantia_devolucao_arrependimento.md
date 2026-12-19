@@ -62,3 +62,20 @@ O cliente deve ser informado do prazo correto no momento da aprovação. O compr
 - Exigir justificativa para desistência dentro dos 7 dias corridos.
 - Informar prazo de estorno diferente do previsto nesta política.
 - Encerrar o ticket sem registrar evidências e a decisão tomada.
+
+## 7. Troca de tamanho ou item recebido de presente
+
+O cliente pode solicitar a **troca de tamanho** ou a troca de um **item recebido de presente** dentro de **30 dias corridos** contados do recebimento, desde que apresente pelo menos um dos seguintes comprovantes:
+
+- a etiqueta original do produto ainda afixada;
+- a nota fiscal ou comprovante do pedido; ou
+- o código/número do pedido.
+
+Condições:
+
+- o produto deve estar sem sinais de uso, sem avarias e com a embalagem original, quando possível;
+- a troca é por outro tamanho do mesmo produto ou por item de valor equivalente, com ajuste de diferença de preço, se houver;
+- quando o item for um presente e o cliente não tiver o código do pedido, o atendente deve orientar o cliente a pedir o código a quem presenteou, ou buscar o pedido pelo CPF/e-mail cadastrado no momento da compra;
+- o reembolso do valor da troca somente é aprovado quando não houver estoque para reposição e dentro da alçada de estorno rápido (até R$ 150,00).
+
+O atendente não deve recusar a troca apenas porque o comprador original não é quem entrou em contato, desde que o cliente apresente o comprovante do pedido ou o código da compra.

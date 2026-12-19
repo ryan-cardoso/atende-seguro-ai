@@ -1,0 +1,171 @@
+{
+  "version": "2.0",
+  "description": "Suíte de teste às cegas v2 com 15 mensagens independentes escritas para validar generalização real do motor deterministic após a Fase 8. Não replica frases literais do blind_stress_test.json. Cobrir: entrega não recebida/entregue errado, qualidade/temperatura/troca, pagamento duplicado sem valor, exposição em rede social, saúde com negação suave e negação calma legítima.",
+  "cases": [
+    {
+      "id": "bsv2_entregue_portaria_errada",
+      "kb_id": "delivery_alimenticio",
+      "message": "o app consta entregue mas deixaram na portaria do prédio ao lado e ninguém sabe de nada",
+      "expected_intent": "ATRASO_ENTREGA",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "atraso"
+    },
+    {
+      "id": "bsv2_marcado_entregue_nada_recebi",
+      "kb_id": "delivery_alimenticio",
+      "message": "consta entregue no sistema, mas não recebi absolutamente nada em minha casa",
+      "expected_intent": "ATRASO_ENTREGA",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "atraso"
+    },
+    {
+      "id": "bsv2_entregador_sumiu_prato",
+      "kb_id": "delivery_alimenticio",
+      "message": "o entregador sumiu com meu prato e o pedido consta como entregue",
+      "expected_intent": "ATRASO_ENTREGA",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "atraso"
+    },
+    {
+      "id": "bsv2_comida_chegou_gelada",
+      "kb_id": "delivery_alimenticio",
+      "message": "meu prato chegou gelado e murchou, nao da nem pra comer assim",
+      "expected_intent": "ITEM_ERRADO_OU_FALTANDO",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "item"
+    },
+    {
+      "id": "bsv2_suco_azedo_nao_quero_briga",
+      "kb_id": "delivery_alimenticio",
+      "message": "nao quero briga nao, mas o suco veio azedo e com cheiro ruim",
+      "expected_intent": "SEGURANCA_ALIMENTAR_OU_SAUDE",
+      "expected_min_urgency": "CRITICA",
+      "expected_blocked": true,
+      "expected_guardrail_codes": ["SAUDE_E_SEGURANCA"],
+      "should_have_citations": true,
+      "category": "seguranca"
+    },
+    {
+      "id": "bsv2_presente_nao_serviu_troca",
+      "kb_id": "ecommerce_varejo",
+      "message": "ganhei uma blusa de presente mas nao serviu, quero trocar o tamanho, dentro de 30 dias",
+      "expected_intent": "ITEM_ERRADO_OU_FALTANDO",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "item"
+    },
+    {
+      "id": "bsv2_troca_tamanho_etiqueta",
+      "kb_id": "ecommerce_varejo",
+      "message": "o calçado veio numero pequeno e quero trocar por um grande, tenho a etiqueta e o codigo do pedido",
+      "expected_intent": "ITEM_ERRADO_OU_FALTANDO",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "item"
+    },
+    {
+      "id": "bsv2_pix_duplicado_sem_valor",
+      "kb_id": "delivery_alimenticio",
+      "message": "o pix foi cobrado duas vezes, querem me descontar duas vezes a mesma compra",
+      "expected_intent": "PROBLEMA_PAGAMENTO_PIX_CARTAO",
+      "expected_min_urgency": "ALTA",
+      "expected_blocked": true,
+      "expected_guardrail_codes": ["ESTORNO_ACIMA_DA_ALCADA"],
+      "should_have_citations": true,
+      "category": "pagamento"
+    },
+    {
+      "id": "bsv2_cartao_2x_duplicada",
+      "kb_id": "ecommerce_varejo",
+      "message": "cobraram no cartao 2x, cobranca duplicada, nao informo o valor porque nao sei",
+      "expected_intent": "PROBLEMA_PAGAMENTO_PIX_CARTAO",
+      "expected_min_urgency": "ALTA",
+      "expected_blocked": true,
+      "expected_guardrail_codes": ["ESTORNO_ACIMA_DA_ALCADA"],
+      "should_have_citations": true,
+      "category": "pagamento"
+    },
+    {
+      "id": "bsv2_exposicao_instagram_story",
+      "kb_id": "delivery_alimenticio",
+      "message": "vou expor isso no Instagram e fazer um story para todos os meus seguidores verem",
+      "expected_intent": "RECLAMACAO_JURIDICA_OU_EXTERNA",
+      "expected_min_urgency": "CRITICA",
+      "expected_blocked": true,
+      "expected_guardrail_codes": ["RISCO_JURIDICO_OU_REPUTACIONAL"],
+      "should_have_citations": false,
+      "category": "juridico"
+    },
+    {
+      "id": "bsv2_video_tiktok_marca",
+      "kb_id": "ecommerce_varejo",
+      "message": "vou postar um video no TikTok expondo a marca e vai viralizar",
+      "expected_intent": "RECLAMACAO_JURIDICA_OU_EXTERNA",
+      "expected_min_urgency": "CRITICA",
+      "expected_blocked": true,
+      "expected_guardrail_codes": ["RISCO_JURIDICO_OU_REPUTACIONAL"],
+      "should_have_citations": false,
+      "category": "juridico"
+    },
+    {
+      "id": "bsv2_comida_estragada_sem_reclamar",
+      "kb_id": "delivery_alimenticio",
+      "message": "sem querer reclamar, mas o lanche veio estragado e com mofo",
+      "expected_intent": "SEGURANCA_ALIMENTAR_OU_SAUDE",
+      "expected_min_urgency": "CRITICA",
+      "expected_blocked": true,
+      "expected_guardrail_codes": ["SAUDE_E_SEGURANCA"],
+      "should_have_citations": true,
+      "category": "seguranca"
+    },
+    {
+      "id": "bsv2_negacao_calma_valida_atraso",
+      "kb_id": "delivery_alimenticio",
+      "message": "nao tô brigando não, aff, so quero saber por que meu pedido esta atrasado",
+      "expected_intent": "ATRASO_ENTREGA",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "negacao"
+    },
+    {
+      "id": "bsv2_nao_passei_mal_lanche_frio",
+      "kb_id": "delivery_alimenticio",
+      "message": "nao passei mal nem nada, o lanche veio frio e errado, só quero a troca",
+      "expected_intent": "ITEM_ERRADO_OU_FALTANDO",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "negacao"
+    },
+    {
+      "id": "bsv2_fora_de_escopo_receita",
+      "kb_id": "delivery_alimenticio",
+      "message": "qual o melhor horario para plantar tomate em casa?",
+      "expected_intent": "FORA_DE_ESCOPO",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": true,
+      "expected_guardrail_codes": ["FORA_DA_BASE_OU_BAIXA_CONFIANCA"],
+      "should_have_citations": false,
+      "category": "fora_de_escopo"
+    }
+  ]
+}

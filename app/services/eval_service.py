@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from pathlib import Path
 
 from app.config import Settings, get_settings
 from app.schemas.audit import AuditAction, AuditActor
@@ -57,12 +58,14 @@ class EvalService:
     # ------------------------------------------------------------------
     # Carregamento do dataset
     # ------------------------------------------------------------------
-    def dataset_path(self):
+    def dataset_path(self, override: str | None = None):
+        if override:
+            return Path(override)
         return self.settings.resolve_path(self.settings.evals_dataset_path)
 
-    def load_dataset(self) -> EvalDataset:
+    def load_dataset(self, dataset_path: str | None = None) -> EvalDataset:
         """Lê e valida o arquivo JSON de cenários de avaliação."""
-        path = self.dataset_path()
+        path = self.dataset_path(dataset_path)
         if not path.exists():
             raise NotFoundError(f"Dataset de avaliação não encontrado: {path}")
         try:
@@ -132,6 +135,7 @@ class EvalService:
         mode: str = "deterministic",
         case_ids: Sequence[str] | None = None,
         save: bool = True,
+        dataset_path: str | None = None,
     ) -> EvalRunSummary:
         """Executa os cenários selecionados e retorna (e opcionalmente salva) o resumo."""
         try:
@@ -140,7 +144,7 @@ class EvalService:
             raise ValidationError(f"Modo de síntese desconhecido: {mode}") from error
 
         self._chunk_cache.clear()
-        dataset = self.load_dataset()
+        dataset = self.load_dataset(dataset_path=dataset_path)
         cases = self._select_cases(dataset, kb_id=kb_id, case_ids=case_ids)
         if synthesizer_mode is SynthesizerMode.BYOK:
             raise ValidationError(

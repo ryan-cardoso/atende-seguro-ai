@@ -41,6 +41,50 @@ SLANG_EXPANSIONS: dict[str, str] = {
     "ctz": "certeza",
 }
 
+# Grupos conceituais gerais de vocabulário PT-BR para matching de intenção.
+# São termos canônicos (texto já normalizado: sem acento, minúsculo) usados pelos
+# padrões do classificador. Não são frases literais de nenhum dataset de teste;
+# servem para generalizar o vocabulário além de palavras-chave óbvias.
+CONCEPTUAL_VOCABULARY: dict[str, list[str]] = {
+    "entrega_nao_recebida_ou_errada": [
+        "marcado como entregue",
+        "consta entregue",
+        "nao recebi",
+        "nao receb",
+        "vizinho",
+        "portaria",
+        "sumiu",
+        "cade",
+        "demor",
+        "extravi",
+    ],
+    "qualidade_temperatura_troca": [
+        "frio",
+        "fria",
+        "gelado",
+        "murchou",
+        "presente",
+        "tamanho",
+        "pequeno",
+        "grande",
+        "nao serviu",
+        "nao serv",
+        "azedo",
+        "azeda",
+        "estragado",
+    ],
+    "pagamento_duplicado": [
+        "duas vezes",
+        "duplicado",
+        "duplicada",
+        "duplicad",
+        "cobrou de novo",
+        "cobrado de novo",
+        "descontou duas",
+        "descontou 2",
+    ],
+}
+
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9\s]")
 _WHITESPACE_RE = re.compile(r"\s+")

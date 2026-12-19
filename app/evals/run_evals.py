@@ -38,6 +38,11 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Motor de síntese usado nos casos (padrão: deterministic).",
     )
     parser.add_argument(
+        "--dataset",
+        default=None,
+        help="Caminho do JSON de dataset de avaliação (padrão: customer_messages_ptbr.json).",
+    )
+    parser.add_argument(
         "--no-save",
         action="store_true",
         help="Executa a suíte sem persistir o resultado na tabela eval_runs.",
@@ -153,6 +158,7 @@ async def _run(args: argparse.Namespace) -> int:
             kb_id=args.kb_id,
             mode=args.mode,
             save=not args.no_save,
+            dataset_path=args.dataset,
         )
     except ServiceError as error:
         print(f"Erro ao executar a suíte: {error.message}", file=sys.stderr)

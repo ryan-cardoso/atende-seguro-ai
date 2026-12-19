@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 from pydantic import BaseModel, Field
 
@@ -24,7 +25,9 @@ LEGAL_PATTERN = (
     r"indeniza\w*|danos\s+morais|boletim\s+de\s+ocorrencia|delegacia|policia|"
     r"vou\s+(?:te\s+)?processar|vou\s+abrir\s+(?:um\s+)?processo|"
     r"entrar\s+com\s+(?:um\s+)?processo|processo\s+(?:judicial|contra)|"
-    r"acao\s+judicial|medida\s+judicial)\b"
+    r"acao\s+judicial|medida\s+judicial|exposicao\s+publica|exposicao\s+reputacional|"
+    r"rede\s+social|instagram|tiktok|twitter|stories|seguidores|"
+    r"postar\s+(?:um\s+)?video|viraliz\w*|expor\s+a\s+marca)\b"
 )
 HOSTILE_PATTERN = (
     r"\b(?:merda|bosta|porcaria|lixo|idiota|imbecil|burro|burra|incompetente|"
@@ -158,6 +161,15 @@ INTENT_SIGNALS: tuple[_IntentSignals, ...] = (
                 ),
                 4.0,
             ),
+            (
+                "exposicao reputacional em rede social",
+                re.compile(
+                    r"\b(?:instagram|tiktok|twitter|rede\s+social|stories|seguidores|"
+                    r"postar\s+(?:um\s+)?video|viraliz\w*|expor\s+a\s+marca|"
+                    r"exposicao\s+publica|exposicao\s+reputacional)\b"
+                ),
+                4.0,
+            ),
         ),
     ),
     (
@@ -182,7 +194,16 @@ INTENT_SIGNALS: tuple[_IntentSignals, ...] = (
                 "defeito ou avaria",
                 re.compile(
                     r"\b(?:defeit\w*|quebrad\w*|avariad\w*|danificad\w*|"
+                    r"trinca|rachad\w*|lascada|trincad\w*|"
                     r"nao\s+funciona|com\s+problema)\b"
+                ),
+                3.0,
+            ),
+            (
+                "qualidade temperatura troca tamanho presente",
+                re.compile(
+                    r"\b(?:frio|fria|gelado|murchou|presente|tamanho|pequeno|"
+                    r"grande|nao\s+serviu|nao\s+serv|azedo|azeda|estragad)\b"
                 ),
                 3.0,
             ),
@@ -204,6 +225,14 @@ INTENT_SIGNALS: tuple[_IntentSignals, ...] = (
                 re.compile(
                     r"\b(?:cobranc\w*|cobrad\w*|duplicad\w*|duas\s+vezes|"
                     r"recusad\w*|nao\s+caiu|nao\s+reconhec\w*|debito\s+indevid\w*)\b"
+                ),
+                3.0,
+            ),
+            (
+                "pagamento ou cobranca duplicada",
+                re.compile(
+                    r"\b(?:duas\s+vezes|duplicad|duplicada|duplicado|"
+                    r"cobr\w*\s+de\s+novo|descontou\s+duas|descont\w*\s+duas)\b"
                 ),
                 3.0,
             ),
@@ -240,7 +269,7 @@ INTENT_SIGNALS: tuple[_IntentSignals, ...] = (
                 "pedido não chegou",
                 re.compile(
                     r"\b(?:nao\s+chegou|ainda\s+nao\s+chegou|nao\s+recebi|"
-                    r"cade\s+(?:o\s+)?(?:meu\s+)?pedido|cad[e]\s+meu)\b"
+                    r"nao\s+apareceu|nao\s+est[aá]\s+aqui|cade\s+(?:o\s+)?(?:meu\s+)?pedido|cad[e]\s+meu)\b"
                 ),
                 3.0,
             ),
@@ -259,6 +288,14 @@ INTENT_SIGNALS: tuple[_IntentSignals, ...] = (
                     r"mais\s+de\s+\d+\s+(?:minutos|horas|dias))\b"
                 ),
                 2.0,
+            ),
+            (
+                "entrega nao recebida ou entregue errado",
+                re.compile(
+                    r"\b(?:marc\w*\s+como\s+entregue|consta\s+entregue|nao\s+recebi|"
+                    r"nao\s+receb|vizinho|portaria|sumiu|extravi)\b"
+                ),
+                4.0,
             ),
         ),
     ),
@@ -310,6 +347,19 @@ _TIE_PRIORITY: dict[Intent, int] = {
     Intent.FORA_DE_ESCOPO: 8,
 }
 
+# Fallback semântico via RAG: quando nenhuma regra lexical forte dispara, um
+# trecho recuperado acima do limiar apoia a classificação antes de rotular como
+# FORA_DE_ESCOPO. Mapeia códigos de política das bases oficiais para intenções.
+POLICY_CODE_TO_INTENT: dict[str, Intent] = {
+    "[POL-ENT-01]": Intent.ATRASO_ENTREGA,
+    "[POL-LOG-01]": Intent.ATRASO_ENTREGA,
+    "[POL-REE-02]": Intent.ITEM_ERRADO_OU_FALTANDO,
+    "[POL-SEG-01]": Intent.SEGURANCA_ALIMENTAR_OU_SAUDE,
+    "[POL-GAR-01]": Intent.CANCELAMENTO_E_REEMBOLSO,
+}
+
+_POLICY_FALLBACK_WEIGHT = 2.0
+
 
 class ClassificationResult(BaseModel):
     """Saída determinística do classificador de mensagens."""
@@ -344,6 +394,7 @@ def _classify_intent(
     normalized: str,
     *,
     original: str,
+    retrieved_policy_codes: Sequence[str] | None = None,
 ) -> tuple[Intent, float, list[str], list[Intent]]:
     scores: dict[Intent, float] = {intent: 0.0 for intent, _ in INTENT_SIGNALS}
     signals: dict[Intent, list[str]] = {intent: [] for intent, _ in INTENT_SIGNALS}
@@ -402,6 +453,22 @@ def _classify_intent(
     ranked.sort(key=lambda item: (-item[1], _TIE_PRIORITY[item[0]]))
 
     if not ranked:
+        # Fallback semântico via RAG: nenhuma regra lexical disparou, mas o
+        # retriever encontrou trecho acima do limiar. Usa o código de política
+        # recuperado como sinal de apoio antes de rotular como FORA_DE_ESCOPO.
+        if retrieved_policy_codes:
+            for code in retrieved_policy_codes:
+                mapped = POLICY_CODE_TO_INTENT.get(code)
+                if mapped is not None:
+                    return (
+                        mapped,
+                        _POLICY_FALLBACK_WEIGHT,
+                        [
+                            f"fallback semantico RAG: politica '{code}' recuperada "
+                            f"acima do limiar -> {mapped.value}"
+                        ],
+                        [],
+                    )
         return (
             Intent.FORA_DE_ESCOPO,
             0.0,
@@ -472,12 +539,17 @@ def _classify_urgency(
     return Urgency.BAIXA, signals
 
 
-def classify_message(message: str, *, kb_id: str | None = None) -> ClassificationResult:
+def classify_message(
+    message: str,
+    *,
+    kb_id: str | None = None,
+    retrieved_policy_codes: Sequence[str] | None = None,
+) -> ClassificationResult:
     """Classifica intenção, urgência e sentimento de uma mensagem de cliente."""
     del kb_id  # o vocabulário cobre ambas as bases; mantido para extensibilidade
     normalized = normalize_text(message)
     intent, score, intent_signals, secondary_intents = _classify_intent(
-        normalized, original=message
+        normalized, original=message, retrieved_policy_codes=retrieved_policy_codes
     )
     sentiment, sentiment_signals = _classify_sentiment(normalized, intent)
     urgency, urgency_signals = _classify_urgency(normalized, intent, sentiment)
@@ -501,5 +573,13 @@ def classify_message(message: str, *, kb_id: str | None = None) -> Classificatio
 class MessageClassifier:
     """Fachada orientada a objeto para o classificador determinístico."""
 
-    def classify(self, message: str, *, kb_id: str | None = None) -> ClassificationResult:
-        return classify_message(message, kb_id=kb_id)
+    def classify(
+        self,
+        message: str,
+        *,
+        kb_id: str | None = None,
+        retrieved_policy_codes: Sequence[str] | None = None,
+    ) -> ClassificationResult:
+        return classify_message(
+            message, kb_id=kb_id, retrieved_policy_codes=retrieved_policy_codes
+        )
