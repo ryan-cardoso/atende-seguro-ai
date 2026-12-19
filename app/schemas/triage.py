@@ -118,7 +118,7 @@ class LLMConfig(BaseModel):
 
     base_url: str = Field(min_length=1)
     model: str = Field(min_length=1)
-    api_key: SecretStr = Field(min_length=1)
+    api_key: SecretStr | None = Field(default=None)
     timeout_seconds: float = Field(default=15.0, gt=0.0, le=120.0)
 
 

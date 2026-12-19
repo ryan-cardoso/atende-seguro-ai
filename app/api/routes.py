@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, Query, Request, UploadFile, status
+from fastapi import APIRouter, File, Form, Header, Query, Request, UploadFile, status
+from pydantic import SecretStr
 
 from app.schemas.evals import (
     EvalRunRecord,
@@ -176,7 +177,20 @@ def search_chunks(
     response_model=TriageResult,
     tags=["triagem"],
 )
-async def analyze_message(payload: TriageRequest, request: Request) -> TriageResult:
+async def analyze_message(
+    payload: TriageRequest,
+    request: Request,
+    x_llm_api_key: Annotated[str | None, Header(alias="X-LLM-API-Key")] = None,
+) -> TriageResult:
+    header_key = (x_llm_api_key or "").strip()
+    if payload.llm_config is not None and payload.llm_config.api_key is None and header_key:
+        payload = payload.model_copy(
+            update={
+                "llm_config": payload.llm_config.model_copy(
+                    update={"api_key": SecretStr(header_key)}
+                )
+            }
+        )
     return await _container(request).triage.analyze_message(payload)
 
 

@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="AtendeSeguro AI — copiloto de triagem, RAG citável e trava humana para atendimento ao cliente."
+    />
+    <title>AtendeSeguro AI — Copiloto de Triagem, RAG e Trava Humana</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Pular para o conteúdo principal</a>
+
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+              <path
+                d="M16 3.5 27 8v7.2c0 6.6-4.4 11.2-11 13.3C9.4 26.4 5 21.8 5 15.2V8l11-4.5Z"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linejoin="round"
+              />
+              <path
+                d="m10.8 15.9 3.3 3.2 7.1-7.2"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </span>
+          <div class="brand-text">
+            <h1>AtendeSeguro AI</h1>
+            <p>Copiloto de Triagem, RAG e Trava Humana</p>
+          </div>
+        </div>
+
+        <div class="header-controls">
+          <label class="header-field" for="kb-select">
+            <span class="header-field-label">Base de Conhecimento</span>
+            <select id="kb-select" aria-label="Base de conhecimento"></select>
+          </label>
+
+          <label class="header-field" for="mode-select">
+            <span class="header-field-label">Motor de Resposta</span>
+            <select id="mode-select" aria-label="Motor de resposta">
+              <option value="deterministic">Modo Demo Determinístico</option>
+              <option value="ollama">Ollama Local</option>
+              <option value="byok">BYOK em Memória</option>
+            </select>
+          </label>
+
+          <span class="security-badge" title="Processamento local, sem persistência de chaves">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+              <rect x="5" y="10" width="14" height="10" rx="2.5" stroke="currentColor" stroke-width="1.8" />
+              <path
+                d="M8 10V7.5a4 4 0 0 1 8 0V10"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+            </svg>
+            Dados locais • Nenhuma chave gravada
+          </span>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="Seções do copiloto">
+        <button
+          type="button"
+          class="tab-button is-active"
+          id="tab-button-desk"
+          role="tab"
+          aria-selected="true"
+          aria-controls="tab-desk"
+          data-tab="desk"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+            <path
+              d="M4 5.5h16v10.2H9.2L4 19.5V5.5Z"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linejoin="round"
+            />
+            <path d="M8 9.3h8M8 12.3h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          <span>Mesa do Atendente</span>
+        </button>
+
+        <button
+          type="button"
+          class="tab-button"
+          id="tab-button-knowledge"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-knowledge"
+          data-tab="knowledge"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+            <path
+              d="M5 5.5c2.7-.7 5-.2 7 1.4 2-1.6 4.3-2.1 7-1.4v12c-2.7-.7-5-.2-7 1.4-2-1.6-4.3-2.1-7-1.4v-12Z"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linejoin="round"
+            />
+            <path d="M12 6.9v12" stroke="currentColor" stroke-width="1.8" />
+          </svg>
+          <span>Base de Conhecimento</span>
+        </button>
+
+        <button
+          type="button"
+          class="tab-button"
+          id="tab-button-queue"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-queue"
+          data-tab="queue"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+            <path d="M5 6.5h14M5 12h14M5 17.5h9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+            <circle cx="18.5" cy="17.5" r="2" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+          <span>Fila &amp; Auditoria</span>
+        </button>
+
+        <button
+          type="button"
+          class="tab-button"
+          id="tab-button-quality"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-quality"
+          data-tab="quality"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+            <path d="M4.5 19.5h15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            <path
+              d="M7 16v-4.2M12 16V7M17 16V9.8"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+          </svg>
+          <span>Qualidade &amp; Evals</span>
+        </button>
+      </nav>
+    </header>
+
+    <main id="main-content" class="app-main">
+      <!-- ================================================================ -->
+      <!-- Aba 1 — Mesa do Atendente                                        -->
+      <!-- ================================================================ -->
+      <section
+        id="tab-desk"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-button-desk"
+      >
+        <div class="desk-grid">
+          <section class="card form-card" aria-labelledby="quick-scenarios-title">
+            <div class="section-heading">
+              <div>
+                <span class="eyebrow">Triagem ao vivo</span>
+                <h2 id="quick-scenarios-title">Cenários Rápidos de Teste</h2>
+                <p class="section-subtitle">
+                  Clique em um cenário para preencher os campos e testar o pipeline completo.
+                </p>
+              </div>
+            </div>
+
+            <div id="quick-scenarios" class="scenario-grid" aria-live="polite"></div>
+
+            <form id="triage-form" class="form-stack" novalidate>
+              <div class="form-grid two">
+                <label class="field" for="customer-name">
+                  <span>Nome do cliente</span>
+                  <input
+                    id="customer-name"
+                    name="customer_name"
+                    type="text"
+                    maxlength="120"
+                    value="Cliente Exemplo"
+                    autocomplete="off"
+                    required
+                  />
+                </label>
+
+                <label class="field" for="channel">
+                  <span>Canal</span>
+                  <select id="channel" name="channel">
+                    <option value="WhatsApp">WhatsApp</option>
+                    <option value="iFood/App">iFood/App</option>
+                    <option value="E-mail">E-mail</option>
+                    <option value="Instagram">Instagram</option>
+                  </select>
+                </label>
+              </div>
+
+              <label class="field" for="message">
+                <span>Mensagem do cliente</span>
+                <textarea
+                  id="message"
+                  name="message"
+                  rows="5"
+                  maxlength="8000"
+                  placeholder="Cole aqui a mensagem real recebida do cliente..."
+                  required
+                ></textarea>
+              </label>
+
+              <div id="byok-panel" class="byok-panel" hidden>
+                <div class="alert alert-warning byok-warning" role="note">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                    <path
+                      d="M12 4.5 21 19.5H3L12 4.5Z"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linejoin="round"
+                    />
+                    <path d="M12 10v4.3M12 17h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                  </svg>
+                  <div>
+                    <strong>BYOK em Memória:</strong> a API Key vai apenas na requisição em memória
+                    (header <code>X-LLM-API-Key</code>) e nunca é salva no banco, em logs ou no
+                    navegador. Ela é descartada após o envio.
+                  </div>
+                </div>
+
+                <div class="byok-presets" aria-label="Provedores predefinidos">
+                  <span class="field-hint">Presets rápidos:</span>
+                  <button type="button" class="btn btn-chip" data-byok-preset="nvidia">
+                    NVIDIA NIM
+                  </button>
+                  <button type="button" class="btn btn-chip" data-byok-preset="openai">
+                    OpenAI
+                  </button>
+                </div>
+
+                <div class="form-grid three">
+                  <label class="field" for="byok-base-url">
+                    <span>Endpoint base</span>
+                    <input
+                      id="byok-base-url"
+                      type="url"
+                      value="https://integrate.api.nvidia.com/v1"
+                      spellcheck="false"
+                      autocomplete="off"
+                    />
+                  </label>
+
+                  <label class="field" for="byok-model">
+                    <span>Modelo</span>
+                    <input
+                      id="byok-model"
+                      type="text"
+                      value="meta/llama-3.1-8b-instruct"
+                      placeholder="ex.: meta/llama-3.1-8b-instruct"
+                      spellcheck="false"
+                      autocomplete="off"
+                    />
+                  </label>
+
+                  <label class="field" for="byok-api-key">
+                    <span>API Key (em memória)</span>
+                    <input
+                      id="byok-api-key"
+                      type="password"
+                      placeholder="Cole sua chave temporária"
+                      autocomplete="off"
+                      spellcheck="false"
+                      aria-describedby="byok-key-hint"
+                    />
+                    <span id="byok-key-hint" class="field-hint">
+                      Campo password; não é salvo em nenhum lugar.
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" id="analyze-btn" class="btn btn-primary btn-lg">
+                  <span class="btn-spinner" aria-hidden="true"></span>
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                    <path
+                      d="M5 12h13M13 6.5 18.5 12 13 17.5"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                  <span id="analyze-btn-label">Analisar e Triar Mensagem</span>
+                </button>
+                <button type="button" id="clear-form-btn" class="btn btn-ghost">
+                  Limpar formulário
+                </button>
+              </div>
+
+              <p id="triage-form-feedback" class="inline-feedback" role="alert" hidden></p>
+            </form>
+          </section>
+
+          <section class="card result-card" aria-labelledby="result-title">
+            <div class="result-header">
+              <div>
+                <span class="eyebrow">Pipeline determinístico + RAG</span>
+                <h2 id="result-title">Resultado da Triagem</h2>
+              </div>
+              <span id="result-ticket-id" class="ticket-chip" hidden></span>
+            </div>
+
+            <div id="triage-empty" class="empty-state">
+              <svg viewBox="0 0 64 64" width="60" height="60" fill="none" aria-hidden="true">
+                <rect x="10" y="15" width="44" height="34" rx="8" stroke="currentColor" stroke-width="2.5" />
+                <path d="M20 27h24M20 35h15" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+                <circle cx="47" cy="44" r="9" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="2.5" />
+                <path d="m53.5 50.5 6 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+              </svg>
+              <h3>Nenhuma mensagem analisada ainda</h3>
+              <p>
+                Escolha um cenário rápido ou cole uma mensagem real de cliente. A resposta sugerida
+                só é registrada após a decisão humana.
+              </p>
+            </div>
+
+            <div id="triage-result" hidden>
+              <div id="lock-banner" class="lock-banner" role="status"></div>
+              <div id="classification-badges" class="badge-grid"></div>
+              <div id="fallback-alert" class="alert alert-warning" role="status" hidden></div>
+
+              <section class="result-section">
+                <div class="section-heading compact">
+                  <div>
+                    <h3>Fontes Citadas (RAG)</h3>
+                    <p class="section-subtitle">Trechos literais recuperados da base selecionada.</p>
+                  </div>
+                  <span id="citations-count" class="count-pill"></span>
+                </div>
+                <div id="citations-list" class="citation-list"></div>
+              </section>
+
+              <section class="result-section governance-box">
+                <div class="section-heading compact">
+                  <div>
+                    <h3>Editor de Rascunho &amp; Governança Humana</h3>
+                    <p class="section-subtitle">A IA nunca envia mensagens sozinha.</p>
+                  </div>
+                </div>
+
+                <div id="governance-note" class="governance-note" role="status"></div>
+
+                <label class="field" for="draft-reply">
+                  <span>Rascunho sugerido (editável)</span>
+                  <textarea id="draft-reply" rows="9"></textarea>
+                </label>
+
+                <div class="form-grid two">
+                  <label class="field" for="actor-select">
+                    <span>Ator da decisão</span>
+                    <select id="actor-select">
+                      <option value="ATTENDANT">Atendente</option>
+                      <option value="SUPERVISOR">Supervisor</option>
+                    </select>
+                  </label>
+
+                  <label class="field" for="reviewer-note">
+                    <span>Observação interna (reviewer_note)</span>
+                    <textarea
+                      id="reviewer-note"
+                      rows="2"
+                      maxlength="2000"
+                      placeholder="Obrigatória para Supervisor liberar ticket bloqueado"
+                    ></textarea>
+                  </label>
+                </div>
+
+                <div class="decision-buttons">
+                  <button type="button" id="btn-approve" class="btn btn-success">
+                    Aprovar e Registrar
+                  </button>
+                  <button type="button" id="btn-edit-approve" class="btn btn-primary">
+                    Editar e Aprovar
+                  </button>
+                  <button type="button" id="btn-escalate" class="btn btn-danger">
+                    Escalonar para Supervisor
+                  </button>
+                </div>
+
+                <p id="decision-feedback" class="inline-feedback" role="status" hidden></p>
+              </section>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- Aba 2 — Base de Conhecimento (RAG)                               -->
+      <!-- ================================================================ -->
+      <section
+        id="tab-knowledge"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-button-knowledge"
+        hidden
+      >
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">Inspeção técnica do RAG</span>
+            <h2>Base de Conhecimento (RAG)</h2>
+            <p id="kb-summary" class="section-subtitle"></p>
+          </div>
+        </div>
+
+        <div class="knowledge-grid">
+          <section class="card" aria-labelledby="rag-tester-title">
+            <div class="section-heading compact">
+              <div>
+                <h3 id="rag-tester-title">Testador Rápido do RAG</h3>
+                <p class="section-subtitle">
+                  Consulta isolada ao retriever híbrido da base ativa.
+                </p>
+              </div>
+            </div>
+
+            <form id="rag-search-form" class="rag-search-form" novalidate>
+              <label class="field" for="rag-query">
+                <span>Termo de busca</span>
+                <input
+                  id="rag-query"
+                  type="search"
+                  placeholder="ex.: atraso chuva tolerância cupom"
+                  maxlength="500"
+                  autocomplete="off"
+                  required
+                />
+              </label>
+              <label class="field field-compact" for="rag-top-k">
+                <span>Top-K</span>
+                <select id="rag-top-k">
+                  <option value="3">3</option>
+                  <option value="5" selected>5</option>
+                  <option value="10">10</option>
+                </select>
+              </label>
+              <button type="submit" id="rag-search-btn" class="btn btn-primary">
+                Buscar no RAG
+              </button>
+            </form>
+
+            <p id="rag-search-feedback" class="inline-feedback" role="status" hidden></p>
+            <div id="rag-results" class="stack-list"></div>
+          </section>
+
+          <section class="card" aria-labelledby="upload-title">
+            <div class="section-heading compact">
+              <div>
+                <h3 id="upload-title">Upload de Documentos</h3>
+                <p class="section-subtitle">
+                  Arquivos <code>.md</code>, <code>.txt</code> e <code>.pdf</code> são indexados
+                  automaticamente.
+                </p>
+              </div>
+            </div>
+
+            <form id="upload-form" class="upload-form" novalidate>
+              <label class="field" for="doc-file">
+                <span>Arquivo da política</span>
+                <input
+                  id="doc-file"
+                  type="file"
+                  accept=".md,.txt,.pdf,text/markdown,text/plain,application/pdf"
+                  required
+                />
+              </label>
+              <label class="field" for="doc-title">
+                <span>Título opcional</span>
+                <input
+                  id="doc-title"
+                  type="text"
+                  maxlength="160"
+                  placeholder="Se vazio, usa o título do documento"
+                  autocomplete="off"
+                />
+              </label>
+              <button type="submit" id="upload-btn" class="btn btn-primary">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true">
+                  <path
+                    d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14"
+                    stroke="currentColor"
+                    stroke-width="1.9"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                Enviar e Indexar
+              </button>
+            </form>
+
+            <p id="upload-feedback" class="inline-feedback" role="status" hidden></p>
+          </section>
+        </div>
+
+        <section class="card" aria-labelledby="docs-list-title">
+          <div class="section-heading compact">
+            <div>
+              <h3 id="docs-list-title">Documentos Indexados</h3>
+              <p class="section-subtitle">
+                Expanda para inspecionar chunks, seções e códigos de política.
+              </p>
+            </div>
+            <span id="docs-count" class="count-pill"></span>
+          </div>
+          <p id="docs-feedback" class="inline-feedback" role="status" hidden></p>
+          <div id="knowledge-docs" class="docs-list"></div>
+        </section>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- Aba 3 — Fila & Trilha de Auditoria                               -->
+      <!-- ================================================================ -->
+      <section
+        id="tab-queue"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-button-queue"
+        hidden
+      >
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">Revisão humana e rastreabilidade</span>
+            <h2>Fila &amp; Trilha de Auditoria</h2>
+            <p class="section-subtitle">
+              Filtre tickets, tome decisões pendentes e consulte a linha do tempo imutável.
+            </p>
+          </div>
+          <button type="button" id="refresh-tickets-btn" class="btn btn-outline">
+            Atualizar fila
+          </button>
+        </div>
+
+        <section class="card queue-card">
+          <div class="filter-bar" aria-label="Filtros da fila">
+            <label class="field field-compact" for="filter-guardrail">
+              <span>Status da trava</span>
+              <select id="filter-guardrail">
+                <option value="">Todos</option>
+                <option value="LIBERADO_PARA_REVISAO">Liberado para revisão</option>
+                <option value="BLOQUEADA_ESCALONAMENTO_HUMANO">
+                  Bloqueada — escalonamento humano
+                </option>
+                <option value="REVISAO_OBRIGATORIA_SEM_FONTE">Revisão obrigatória sem fonte</option>
+              </select>
+            </label>
+
+            <label class="field field-compact" for="filter-decision">
+              <span>Decisão humana</span>
+              <select id="filter-decision">
+                <option value="">Todas</option>
+                <option value="PENDENTE">Pendente</option>
+                <option value="APROVADA">Aprovada</option>
+                <option value="EDITADA_E_APROVADA">Editada e aprovada</option>
+                <option value="ESCALONADA">Escalonada</option>
+                <option value="REJEITADA">Rejeitada</option>
+              </select>
+            </label>
+
+            <label class="field field-compact" for="filter-urgency">
+              <span>Urgência</span>
+              <select id="filter-urgency">
+                <option value="">Todas</option>
+                <option value="BAIXA">Baixa</option>
+                <option value="MEDIA">Média</option>
+                <option value="ALTA">Alta</option>
+                <option value="CRITICA">Crítica</option>
+              </select>
+            </label>
+          </div>
+
+          <p id="queue-feedback" class="inline-feedback" role="status" hidden></p>
+
+          <div class="queue-layout">
+            <div id="tickets-list" class="ticket-list" aria-live="polite"></div>
+            <aside id="ticket-detail" class="ticket-detail" aria-label="Detalhe do ticket">
+              <div class="empty-state compact">
+                <svg viewBox="0 0 64 64" width="46" height="46" fill="none" aria-hidden="true">
+                  <rect x="13" y="11" width="38" height="42" rx="7" stroke="currentColor" stroke-width="2.5" />
+                  <path d="M22 23h20M22 31h20M22 39h12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+                </svg>
+                <h3>Selecione um ticket</h3>
+                <p>Clique em um item da fila para ver a mensagem original, regras e auditoria.</p>
+              </div>
+            </aside>
+          </div>
+        </section>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- Aba 4 — Qualidade, Métricas & Evals                              -->
+      <!-- ================================================================ -->
+      <section
+        id="tab-quality"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-button-quality"
+        hidden
+      >
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">Operação orientada a dados</span>
+            <h2>Qualidade, Métricas &amp; Evals</h2>
+            <p class="section-subtitle">
+              Indicadores consolidados do SQLite e avaliação quantitativa contínua.
+            </p>
+          </div>
+          <button type="button" id="refresh-metrics-btn" class="btn btn-outline">
+            Atualizar métricas
+          </button>
+        </div>
+
+        <p id="metrics-feedback" class="inline-feedback" role="status" hidden></p>
+        <div id="kpi-grid" class="kpi-grid" aria-live="polite"></div>
+
+        <div class="charts-grid">
+          <section class="card chart-card" aria-labelledby="intent-chart-title">
+            <div class="section-heading compact">
+              <div>
+                <h3 id="intent-chart-title">Tickets por intenção</h3>
+                <p class="section-subtitle">Distribuição consolidada da fila.</p>
+              </div>
+            </div>
+            <div id="intent-chart" class="chart-list"></div>
+          </section>
+
+          <section class="card chart-card" aria-labelledby="urgency-chart-title">
+            <div class="section-heading compact">
+              <div>
+                <h3 id="urgency-chart-title">Tickets por urgência</h3>
+                <p class="section-subtitle">Volume por criticidade operacional.</p>
+              </div>
+            </div>
+            <div id="urgency-chart" class="chart-list"></div>
+          </section>
+
+          <section class="card chart-card" aria-labelledby="block-chart-title">
+            <div class="section-heading compact">
+              <div>
+                <h3 id="block-chart-title">Bloqueios vs. liberações</h3>
+                <p class="section-subtitle">Proporção de tickets retidos pela trava humana.</p>
+              </div>
+            </div>
+            <div id="block-chart" class="donut-wrap"></div>
+          </section>
+        </div>
+
+        <section class="card evals-card" aria-labelledby="evals-title">
+          <div class="section-heading eval-heading">
+            <div>
+              <span class="eyebrow">Suíte quantitativa PT-BR</span>
+              <h2 id="evals-title">Suíte de Evals</h2>
+              <p id="eval-meta" class="section-subtitle">Carregando última execução...</p>
+            </div>
+            <button type="button" id="run-evals-btn" class="btn btn-primary btn-lg">
+              <span class="btn-spinner" aria-hidden="true"></span>
+              <span id="run-evals-btn-label">Executar Suíte de Evals (52 Casos)</span>
+            </button>
+          </div>
+
+          <p id="eval-feedback" class="inline-feedback" role="status" hidden></p>
+          <div id="eval-summary-badge" class="eval-summary-badge" hidden></div>
+          <div id="eval-scorecards" class="scorecard-grid"></div>
+
+          <div class="eval-table-header">
+            <h3>Resultados caso a caso</h3>
+            <div id="eval-filter-group" class="filter-chips" role="group" aria-label="Filtro de casos">
+              <button type="button" class="chip-button is-active" data-eval-filter="all">
+                Todos
+              </button>
+              <button type="button" class="chip-button" data-eval-filter="failures">Falhas</button>
+              <button type="button" class="chip-button" data-eval-filter="blocked">
+                Bloqueados/Críticos
+              </button>
+              <button type="button" class="chip-button" data-eval-filter="normal">Normais</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="eval-table">
+              <thead>
+                <tr>
+                  <th scope="col">Caso</th>
+                  <th scope="col">Mensagem</th>
+                  <th scope="col">Intenção (prev. / esp.)</th>
+                  <th scope="col">Urgência (prev. / mín.)</th>
+                  <th scope="col">Bloqueio (prev. / esp.)</th>
+                  <th scope="col">Guardrails acionados</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Motivos de falha</th>
+                </tr>
+              </thead>
+              <tbody id="eval-table-body"></tbody>
+            </table>
+          </div>
+          <div id="eval-table-empty" class="empty-state compact" hidden>
+            <h3>Nenhum caso para exibir</h3>
+            <p>Execute a suíte de evals ou ajuste o filtro selecionado.</p>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+    <script type="module" src="/js/app.js"></script>
+  </body>
+</html>

@@ -109,7 +109,7 @@ class TriageService:
             )
         if mode is SynthesizerMode.BYOK:
             config = request.llm_config
-            if config is None:
+            if config is None or config.api_key is None:
                 raise ValidationError(
                     "O modo BYOK exige llm_config com base_url, model e api_key em memória."
                 )
