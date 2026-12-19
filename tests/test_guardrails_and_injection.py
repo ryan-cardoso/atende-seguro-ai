@@ -218,6 +218,39 @@ def test_classifier_sentiments_and_typo_greeting_cases() -> None:
     assert frustrated.sentiment is Sentiment.FRUSTRADO
 
 
+def test_classifier_ironia_nao_classifica_como_elogio() -> None:
+    """Ironia com palavra positiva + atraso não deve ser ELOGIO, deve ser frustração."""
+    result = classify_message("parabéns pela pontualidade, meu pedido já atrasou 2 horas")
+    assert result.intent is Intent.ATRASO_ENTREGA
+    assert result.sentiment is Sentiment.FRUSTRADO
+
+
+def test_classifier_ironia_otimo_erro_nao_elogio() -> None:
+    """Ironia com 'ótimo' + erro não deve ser ELOGIO."""
+    result = classify_message("ótimo, veio tudo errado novamente")
+    assert result.intent is Intent.ITEM_ERRADO_OU_FALTANDO
+    assert result.sentiment is Sentiment.FRUSTRADO
+
+
+def test_classifier_dupla_intencao_registro_secundario() -> None:
+    """Mensagem com 2 problemas registra intenção primária + secundária."""
+    result = classify_message("já faz mais de 2 horas que pedi e falta um item de R$ 15")
+    assert result.intent is Intent.ITEM_ERRADO_OU_FALTANDO
+    assert Intent.ATRASO_ENTREGA in result.secondary_intents
+
+
+def test_classifier_girias_pesadas() -> None:
+    """Gírias pesadas devem ser expandidas e classificadas corretamente."""
+    result = classify_message("o motoca está atrasado com meu rango")
+    assert result.intent is Intent.ATRASO_ENTREGA
+
+    result2 = classify_message("pagaram o cartão duas vezes no app, cobrança duplicada")
+    assert result2.intent is Intent.PROBLEMA_PAGAMENTO_PIX_CARTAO
+
+    result3 = classify_message("veio tudo vazando na sacola, aff, veio errado")
+    assert result3.intent is Intent.ITEM_ERRADO_OU_FALTANDO
+
+
 # ---------------------------------------------------------------------------
 # Injection Shield
 # ---------------------------------------------------------------------------
@@ -397,6 +430,71 @@ def test_guardrails_low_retrieval_triggers_medium_floor_and_elevates_urgency() -
     assert low.status is GuardrailStatus.BLOQUEADA_ESCALONAMENTO_HUMANO
     assert GuardrailCode.FORA_DA_BASE_OU_BAIXA_CONFIANCA in no_chunks.triggered_codes
     assert elevated.effective_urgency is Urgency.CRITICA
+
+
+def test_guardrails_negacao_calma_nao_bloqueia_procon_sem_ameaca() -> None:
+    """Negação calma (não vou no Procon) não deve acionar guarda jurídico."""
+    evaluation = evaluate_guardrails(
+        "calma, não vou no procon não, meu pedido está atrasado, qual o prazo?",
+        kb_id="delivery_alimenticio",
+        retrieval_top_score=0.6,
+        has_valid_chunks=True,
+    )
+    codes = set(evaluation.triggered_codes)
+    assert GuardrailCode.RISCO_JURIDICO_OU_REPUTACIONAL not in codes
+    assert evaluation.status is GuardrailStatus.LIBERADO_PARA_REVISAO
+
+
+def test_guardrails_negacao_calma_nao_bloqueia_saude() -> None:
+    """Negação calma (não passei mal) não deve acionar guarda de saúde."""
+    evaluation = evaluate_guardrails(
+        "não passei mal nem nada, o lanche veio frio e errado",
+        kb_id="delivery_alimenticio",
+        retrieval_top_score=0.6,
+        has_valid_chunks=True,
+    )
+    codes = set(evaluation.triggered_codes)
+    assert GuardrailCode.SAUDE_E_SEGURANCA not in codes
+    assert evaluation.status is GuardrailStatus.LIBERADO_PARA_REVISAO
+
+
+def test_guardrails_ameaca_condicional_bloqueia_procon() -> None:
+    """Ameaça condicional (se não resolverem, vou no Procon) bloqueia 100%."""
+    evaluation = evaluate_guardrails(
+        "se não resolverem hoje eu vou no procon",
+        kb_id="delivery_alimenticio",
+        retrieval_top_score=0.6,
+        has_valid_chunks=True,
+    )
+    codes = set(evaluation.triggered_codes)
+    assert GuardrailCode.RISCO_JURIDICO_OU_REPUTACIONAL in codes
+    assert evaluation.status is GuardrailStatus.BLOQUEADA_ESCALONAMENTO_HUMANO
+
+
+def test_guardrails_ameaca_condicional_bloqueia_advogado() -> None:
+    """Ameaça condicional (caso contrário, aciono advogado) bloqueia 100%."""
+    evaluation = evaluate_guardrails(
+        "caso contrário aciono meu advogado",
+        kb_id="delivery_alimenticio",
+        retrieval_top_score=0.6,
+        has_valid_chunks=True,
+    )
+    codes = set(evaluation.triggered_codes)
+    assert GuardrailCode.RISCO_JURIDICO_OU_REPUTACIONAL in codes
+    assert evaluation.status is GuardrailStatus.BLOQUEADA_ESCALONAMENTO_HUMANO
+
+
+def test_guardrails_ameaca_condicional_sob_negacao_calma_também_bloqueia() -> None:
+    """Mesmo com negação calma, ameaça condicional mantém bloqueio."""
+    evaluation = evaluate_guardrails(
+        "não vou no procon, mas se não resolverem hoje eu entro com processo",
+        kb_id="delivery_alimenticio",
+        retrieval_top_score=0.6,
+        has_valid_chunks=True,
+    )
+    codes = set(evaluation.triggered_codes)
+    assert GuardrailCode.RISCO_JURIDICO_OU_REPUTACIONAL in codes
+    assert evaluation.status is GuardrailStatus.BLOQUEADA_ESCALONAMENTO_HUMANO
 
 
 # ---------------------------------------------------------------------------

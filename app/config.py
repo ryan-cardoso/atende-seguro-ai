@@ -54,6 +54,11 @@ class Settings(BaseSettings):
 
     cors_origins: str = "*"
 
+    # Proteção da base oficial (seed) para deploy público. Quando true, a
+    # exclusão de documentos originais do seed (IDs doc_seed_*) é bloqueada,
+    # permitindo apenas upload/remoção de documentos novos.
+    protect_seed_docs: bool = False
+
     @property
     def cors_origins_list(self) -> list[str]:
         """Converte a lista de origens separada por vírgulas em uma lista limpa."""

@@ -61,6 +61,30 @@ _HIGH_URGENCY_RE = re.compile(HIGH_URGENCY_PATTERN)
 
 _IntentSignals = tuple[Intent, tuple[tuple[str, re.Pattern[str], float], ...]]
 
+# Padrões de ironia/sarcasmo: elogio aparente junto de problema real (atraso,
+# erro, tempo elevado). Emojis irônicos são verificados no texto original.
+_IRONY_EMOJI_RE = re.compile(r"[🙄😏🤡🙃😒😬]")
+_IRONY_PROBLEM_RE = re.compile(
+    r"\b(?:atras\w*|atraz\w*|demor\w*|falt\w*|errad\w*|trocad\w*|"
+    r"nao\s+chegou|ainda\s+nao\s+chegou|nao\s+recebi|nao\s+caiu|"
+    r"cancel\w*|estorn\w*|reembols\w*|reclam\w*|problema\w*|frustrad\w*|"
+    r"chatead\w*|decepcion\w*|ruim|pessim\w*|cansad\w*|irritad\w*|"
+    r"insatisfeit\w*|defeit\w*|quebrad\w*|avariad\w*|mais\s+de\s+\d+\s+"
+    r"(?:minutos|horas|dias)|temp(?:o|ão)\s+(?:elevad\w*|demais))\b"
+)
+
+# Negação calma: o cliente diz que NÃO vai acionar órgão/procedimento.
+# Usada para suprimir intenções jurídica/saúde quando o cliente apenas
+# menciona o órgão para dizer que NÃO vai acioná-lo.
+_NEGATION_CALMA_RE = re.compile(
+    r"\b(?:calma[,!]?\s*(?:não|nao)|"
+    r"não\s+(?:vou|vou\s+no|chamar|acionar|procurar|registrar|abrir)|"
+    r"nao\s+(?:vou|vou\s+no|chamar|acionar|procurar|registrar|abrir)|"
+    r"não\s+passei\s+mal|nao\s+passei\s+mal|"
+    r"não\s+(?:estou|estava)\s+mal|nao\s+(?:estou|estava)\s+mal|"
+    r"nem\s+nada|só\s+quero|so\s+quero)\b"
+)
+
 _OUT_OF_SCOPE_SIGNALS: tuple[tuple[str, re.Pattern[str], float], ...] = (
     (
         "previsão do tempo/clima",
@@ -295,6 +319,7 @@ class ClassificationResult(BaseModel):
     sentiment: Sentiment
     confidence_score: float = Field(ge=0.0, le=1.0)
     matched_signals: list[str] = Field(default_factory=list)
+    secondary_intents: list[Intent] = Field(default_factory=list)
 
 
 def _first_match(pattern: re.Pattern[str], text: str) -> str | None:
@@ -302,9 +327,24 @@ def _first_match(pattern: re.Pattern[str], text: str) -> str | None:
     return match.group(0) if match else None
 
 
+def _detect_irony(normalized: str, original: str) -> bool:
+    """Detecta ironia/sarcasmo: elogio aparente junto de problema real.
+
+    Retorna True quando há palavra positiva (parabéns, ótimo, excelente...) junto
+    de atraso/erro/tempo elevado, ou emoji irônico no texto original. Nesses
+    casos a mensagem não deve ser classificada como ELOGIO_OU_FEEDBACK.
+    """
+    has_positive = _POSITIVE_RE.search(normalized) is not None
+    has_problem = _IRONY_PROBLEM_RE.search(normalized) is not None
+    has_irony_emoji = _IRONY_EMOJI_RE.search(original) is not None
+    return has_positive and (has_problem or has_irony_emoji)
+
+
 def _classify_intent(
     normalized: str,
-) -> tuple[Intent, float, list[str]]:
+    *,
+    original: str,
+) -> tuple[Intent, float, list[str], list[Intent]]:
     scores: dict[Intent, float] = {intent: 0.0 for intent, _ in INTENT_SIGNALS}
     signals: dict[Intent, list[str]] = {intent: [] for intent, _ in INTENT_SIGNALS}
 
@@ -314,6 +354,31 @@ def _classify_intent(
             if found:
                 scores[intent] += weight
                 signals[intent].append(f"{label}: '{found}'")
+
+    # Ironia: se o melhor sinal for elogio mas há problema real, descarta o elogio.
+    ironic = _detect_irony(normalized, original)
+    if ironic and scores[Intent.ELOGIO_OU_FEEDBACK] > 0:
+        scores[Intent.ELOGIO_OU_FEEDBACK] = 0.0
+        signals[Intent.ELOGIO_OU_FEEDBACK] = []
+        signals["ironia_detectada"] = [
+            "elogio aparente junto de problema real (ironia/sarcasmo)"
+        ]
+
+    # Negação calma: suprime intenção jurídica/saúde quando o cliente apenas
+    # menciona o órgão para dizer que NÃO vai acioná-lo (evita falso positivo
+    # na classificação, espelhando o comportamento dos guardrails).
+    negation_calma = _NEGATION_CALMA_RE.search(normalized) is not None
+    if negation_calma:
+        for suppressed in (
+            Intent.RECLAMACAO_JURIDICA_OU_EXTERNA,
+            Intent.SEGURANCA_ALIMENTAR_OU_SAUDE,
+        ):
+            if scores[suppressed] > 0:
+                scores[suppressed] = 0.0
+                signals[suppressed] = []
+                signals[f"{suppressed.value}_suprimido_por_negacao"] = [
+                    "negação calma: cliente diz que não vai acionar órgão/procedimento"
+                ]
 
     out_score = 0.0
     out_signals: list[str] = []
@@ -326,24 +391,27 @@ def _classify_intent(
         scores[Intent.FORA_DE_ESCOPO] = out_score
         signals[Intent.FORA_DE_ESCOPO] = out_signals
 
-    best_intent = Intent.FORA_DE_ESCOPO
-    best_score = 0.0
-    for intent, score in scores.items():
-        if score <= 0:
-            continue
-        if score > best_score or (
-            score == best_score and _TIE_PRIORITY[intent] < _TIE_PRIORITY[best_intent]
-        ):
-            best_intent = intent
-            best_score = score
+    # Multi-intenção: todas as intenções com score > 0, ordenadas por score
+    # decrescente; desempate por prioridade operacional (menor
+    # _TIE_PRIORITY = maior prioridade).
+    ranked = [
+        (intent, score)
+        for intent, score in scores.items()
+        if score > 0
+    ]
+    ranked.sort(key=lambda item: (-item[1], _TIE_PRIORITY[item[0]]))
 
-    if best_score <= 0:
+    if not ranked:
         return (
             Intent.FORA_DE_ESCOPO,
             0.0,
             ["nenhum sinal de domínio reconhecido"],
+            [],
         )
-    return best_intent, best_score, signals[best_intent]
+
+    best_intent, best_score = ranked[0]
+    secondary_intents = [intent for intent, _ in ranked[1:]]
+    return best_intent, best_score, signals[best_intent], secondary_intents
 
 
 def _classify_sentiment(normalized: str, intent: Intent) -> tuple[Sentiment, list[str]]:
@@ -408,7 +476,9 @@ def classify_message(message: str, *, kb_id: str | None = None) -> Classificatio
     """Classifica intenção, urgência e sentimento de uma mensagem de cliente."""
     del kb_id  # o vocabulário cobre ambas as bases; mantido para extensibilidade
     normalized = normalize_text(message)
-    intent, score, intent_signals = _classify_intent(normalized)
+    intent, score, intent_signals, secondary_intents = _classify_intent(
+        normalized, original=message
+    )
     sentiment, sentiment_signals = _classify_sentiment(normalized, intent)
     urgency, urgency_signals = _classify_urgency(normalized, intent, sentiment)
 
@@ -424,6 +494,7 @@ def classify_message(message: str, *, kb_id: str | None = None) -> Classificatio
         sentiment=sentiment,
         confidence_score=confidence,
         matched_signals=matched,
+        secondary_intents=secondary_intents,
     )
 
 

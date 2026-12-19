@@ -247,8 +247,13 @@ function bindEvents() {
     button.addEventListener("click", () => applyByokPreset(button.dataset.byokPreset));
   }
 
+  $("restore-seed-btn").addEventListener("click", () => handleRestoreSeed());
+  $("export-csv-btn").addEventListener("click", () => handleExportCSV());
+
   $("triage-form").addEventListener("submit", handleTriageSubmit);
   $("clear-form-btn").addEventListener("click", clearTriageForm);
+  $("copy-reply-btn").addEventListener("click", handleCopyReply);
+  $("new-attendance-btn").addEventListener("click", handleNewAttendance);
 
   $("actor-select").addEventListener("change", updateDeskGovernance);
   $("reviewer-note").addEventListener("input", updateDeskGovernance);
@@ -374,7 +379,8 @@ function applyByokPreset(presetName) {
   $("byok-base-url").value = preset.baseUrl;
   $("byok-model").value = preset.model;
   $("byok-api-key").focus();
-  showToast(`Preset ${presetName === "nvidia" ? "NVIDIA NIM" : "OpenAI"} aplicado.`, "info");
+  const label = presetName === "nvidia_qwen" ? "NVIDIA NIM (Qwen 72B)" : presetName === "nvidia" ? "NVIDIA NIM" : "OpenAI";
+  showToast(`Preset ${label} aplicado.`, "info");
 }
 
 /* --------------------------------------------------------------------------
@@ -424,6 +430,79 @@ function clearTriageForm() {
   setFeedback($("triage-form-feedback"), "");
   $("byok-api-key").value = "";
   $("customer-name").focus();
+}
+
+async function handleCopyReply() {
+  const draft = $("draft-reply");
+  if (!draft || !draft.value.trim()) {
+    showToast("Não há rascunho para copiar.", "info");
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(draft.value);
+    showToast("Resposta copiada para a área de transferência.", "success");
+  } catch {
+    showToast("Não foi possível copiar a resposta.", "error");
+  }
+}
+
+async function handleNewAttendance() {
+  clearTriageForm();
+  resetTriageDisplay();
+  setFeedback($("triage-form-feedback"), "");
+  showToast("Novo atendimento iniciado.", "info");
+}
+
+async function handleRestoreSeed() {
+  const kbId = state.selectedKbId;
+  if (!kbId) {
+    showToast("Selecione uma base de conhecimento.", "error");
+    return;
+  }
+  const btn = $("restore-seed-btn");
+  const originalLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Restaurando...";
+  try {
+    await api.restoreSeed(kbId);
+    showToast("Base padrão restaurada e reindexada.", "success");
+    await loadKnowledgeBases({ keepSelection: true });
+    await loadDocuments();
+  } catch (error) {
+    const message = errorMessage(error, "Falha ao restaurar a base padrão.");
+    setFeedback($("restore-feedback"), message, "error");
+    showToast(message, "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalLabel;
+  }
+}
+
+async function handleExportCSV() {
+  const btn = $("export-csv-btn");
+  const originalLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Exportando...";
+  try {
+    const text = await api.exportTickets("csv");
+    const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "tickets_atendeseguro.csv";
+    document.body.append(a);
+    a.click();
+    document.body.remove(a);
+    URL.revokeObjectURL(url);
+    showToast("Tickets exportados para CSV (Excel).", "success");
+  } catch (error) {
+    const message = errorMessage(error, "Falha ao exportar tickets.");
+    setFeedback($("queue-feedback"), message, "error");
+    showToast(message, "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalLabel;
+  }
 }
 
 function resetTriageDisplay() {
@@ -1039,6 +1118,12 @@ function renderDocuments(docs) {
   const container = $("knowledge-docs");
   clear(container);
   $("docs-count").textContent = `${docs.length} documento${docs.length === 1 ? "" : "s"}`;
+
+  const seedBadge = $("seed-badge");
+  if (seedBadge) {
+    const hasSeed = docs.some((doc) => String(doc.id || "").startsWith("doc_seed_"));
+    seedBadge.hidden = !hasSeed;
+  }
 
   if (!docs.length) {
     container.append(
@@ -1784,7 +1869,7 @@ async function loadLatestEval() {
       renderEvalEmpty();
       setFeedback(
         feedback,
-        'Nenhuma execução de evals registrada ainda. Clique em "Executar Suíte de Evals (52 Casos)" para gerar o primeiro placar.',
+        'Nenhuma execução de evals registrada ainda. Clique em "Executar Suíte de Evals (66+ Casos)" para gerar o primeiro placar.',
         "info",
       );
     } else {
@@ -1792,6 +1877,11 @@ async function loadLatestEval() {
       setFeedback(feedback, message, "error");
       showToast(message, "error");
     }
+  }
+
+  const countLabel = $("eval-case-count");
+  if (countLabel && state.evalRun) {
+    countLabel.textContent = state.evalRun.total_cases || "66+";
   }
 }
 
@@ -2097,6 +2187,8 @@ async function handleRunEvals() {
     state.evalFilter = "all";
     renderEvalRun(summary);
     const failed = (summary.results || []).filter((item) => !item.passed).length;
+    const countLabel = $("eval-case-count");
+    if (countLabel) countLabel.textContent = summary.total_cases || "66+";
     setFeedback(
       feedback,
       summary.passed_thresholds
@@ -2110,7 +2202,7 @@ async function handleRunEvals() {
     setFeedback(feedback, message, "error");
     showToast(message, "error");
   } finally {
-    setButtonLoading(button, false, label, "Executando suíte...", "Executar Suíte de Evals (52 Casos)");
+    setButtonLoading(button, false, label, "Executando suíte...", `Executar Suíte de Evals (${$("eval-case-count")?.textContent || "66+"} Casos)`);
   }
 }
 

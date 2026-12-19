@@ -207,6 +207,10 @@ export const BYOK_PRESETS = {
     baseUrl: "https://integrate.api.nvidia.com/v1",
     model: "meta/llama-3.1-8b-instruct",
   },
+  nvidia_qwen: {
+    baseUrl: "https://integrate.api.nvidia.com/v1",
+    model: "qwen/qwen2.5-72b-instruct",
+  },
   openai: {
     baseUrl: "https://api.openai.com/v1",
     model: "gpt-4o-mini",

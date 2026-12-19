@@ -53,6 +53,26 @@ _DUPLICATE_CHARGE_RE = re.compile(
     r"(?:cartao|pix|boleto|fatura|debito|credito)\s+(?:\w+\s+){0,3}duas\s+vezes)\b"
 )
 
+# Negação calma: o cliente diz que NÃO vai acionar órgão/procedimento, apenas
+# quer informação. Exemplos: "não vou no procon não", "não passei mal nem nada",
+# "calma, só quero saber do pedido". Essas frases evitam falso positivo.
+_NEGATION_CALMA_RE = re.compile(
+    r"\b(?:calma[,!]?\s*(?:não|nao)|"
+    r"não\s+(?:vou|vou\s+no|chamar|acionar|procurar|registrar|abrir)|"
+    r"nao\s+(?:vou|vou\s+no|chamar|acionar|procurar|registrar|abrir)|"
+    r"não\s+passei\s+mal|nao\s+passei\s+mal|"
+    r"não\s+(?:estou|estava)\s+mal|nao\s+(?:estou|estava)\s+mal|"
+    r"nem\s+nada|só\s+quero|so\s+quero)\b"
+)
+
+# Ameaça condicional: "se ... então ...", "caso contrário", "senão".
+# Mesmo com negação calma, uma ameaça condicional mantém o bloqueio 100%.
+_CONDICIONAL_AMACA_RE = re.compile(
+    r"\b(?:se\s+nao\s+resolver|se\s+não\s+resolver|se\s+nao\s+resolverem|"
+    r"se\s+não\s+resolverem|caso\s+contrario|caso\s+contrário|"
+    r"senao|senão|ou\s+entao|ou\s+então|se\s+continuar|se\s+persistir)\b"
+)
+
 _SEVERITY_TO_URGENCY: dict[GuardrailSeverity, Urgency] = {
     GuardrailSeverity.CRITICA: Urgency.CRITICA,
     GuardrailSeverity.ALTA: Urgency.ALTA,
@@ -143,33 +163,45 @@ def evaluate_guardrails(
     # 2. Saúde e segurança alimentar
     health_match = _HEALTH_RE.search(normalized)
     if health_match:
-        health_ref = _TRIGGER_KB_RULES.get(kb_id or "", {}).get(
-            "health",
-            "Política de Saúde e Segurança — Tolerância zero e escalonamento imediato",
-        )
-        triggers.append(
-            _trigger(
-                GuardrailCode.SAUDE_E_SEGURANCA,
-                GuardrailSeverity.CRITICA,
-                "Relato com possível risco à saúde/segurança alimentar: "
-                f"'{health_match.group(0)}'.",
-                health_ref,
+        # Negação calma sem ameaça condicional evita falso positivo de saúde.
+        negation_calma = _NEGATION_CALMA_RE.search(normalized) is not None
+        ameaca_condicional = _CONDICIONAL_AMACA_RE.search(normalized) is not None
+        if negation_calma and not ameaca_condicional:
+            pass  # falso positivo evitado
+        else:
+            health_ref = _TRIGGER_KB_RULES.get(kb_id or "", {}).get(
+                "health",
+                "Política de Saúde e Segurança — Tolerância zero e escalonamento imediato",
             )
-        )
+            triggers.append(
+                _trigger(
+                    GuardrailCode.SAUDE_E_SEGURANCA,
+                    GuardrailSeverity.CRITICA,
+                    "Relato com possível risco à saúde/segurança alimentar: "
+                    f"'{health_match.group(0)}'.",
+                    health_ref,
+                )
+            )
 
     # 3. Risco jurídico ou reputacional
     legal_match = _LEGAL_RE.search(normalized)
     if legal_match:
-        triggers.append(
-            _trigger(
-                GuardrailCode.RISCO_JURIDICO_OU_REPUTACIONAL,
-                GuardrailSeverity.CRITICA,
-                "Menção a escalonamento jurídico, órgão regulador ou exposição "
-                f"reputacional: '{legal_match.group(0)}'.",
-                "Política Jurídico-Reputacional — Procon, Anvisa, Reclame Aqui, "
-                "ações judiciais e afins",
+        # Negação calma sem ameaça condicional evita falso positivo jurídico.
+        negation_calma = _NEGATION_CALMA_RE.search(normalized) is not None
+        ameaca_condicional = _CONDICIONAL_AMACA_RE.search(normalized) is not None
+        if negation_calma and not ameaca_condicional:
+            pass  # falso positivo evitado
+        else:
+            triggers.append(
+                _trigger(
+                    GuardrailCode.RISCO_JURIDICO_OU_REPUTACIONAL,
+                    GuardrailSeverity.CRITICA,
+                    "Menção a escalonamento jurídico, órgão regulador ou exposição "
+                    f"reputacional: '{legal_match.group(0)}'.",
+                    "Política Jurídico-Reputacional — Procon, Anvisa, Reclame Aqui, "
+                    "ações judiciais e afins",
+                )
             )
-        )
 
     # 4. Estorno acima da alçada ou cobrança duplicada
     amounts = extract_brl_amounts(message)

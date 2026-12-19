@@ -236,6 +236,9 @@
                   <button type="button" class="btn btn-chip" data-byok-preset="nvidia">
                     NVIDIA NIM
                   </button>
+                  <button type="button" class="btn btn-chip" data-byok-preset="nvidia_qwen">
+                    NVIDIA NIM (Qwen 72B)
+                  </button>
                   <button type="button" class="btn btn-chip" data-byok-preset="openai">
                     OpenAI
                   </button>
@@ -298,6 +301,19 @@
                 </button>
                 <button type="button" id="clear-form-btn" class="btn btn-ghost">
                   Limpar formulário
+                </button>
+                <button type="button" id="copy-reply-btn" class="btn btn-outline">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.8" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  Copiar Resposta
+                </button>
+                <button type="button" id="new-attendance-btn" class="btn btn-danger">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2M3 6h18M12 18l6-6M12 18l-6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  Limpar / Novo Atendimento
                 </button>
               </div>
 
@@ -503,6 +519,27 @@
 
             <p id="upload-feedback" class="inline-feedback" role="status" hidden></p>
           </section>
+
+          <section class="card" aria-labelledby="restore-title">
+            <div class="section-heading compact">
+              <div>
+                <h3 id="restore-title">Proteção da Base Oficial (Seed)</h3>
+                <p class="section-subtitle">
+                  Documentos originais da base oficial (IDs <code>doc_seed_*</code>)
+                  não podem ser excluídos quando a proteção está ativa.
+                  Use este botão para reindexar a base padrão a qualquer momento.
+                </p>
+              </div>
+              <button type="button" id="restore-seed-btn" class="btn btn-outline">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+                  <path d="M1 4c0-1.1.9-2 2-2h14c1.1 0 2 .9 2 2v14c0 1.1-.9 2-2 2H3c-1.1 0-2-.9-2-2V6zM13 3V1c0-.6.4-1 1-1h3c.6 0 1 .4 1 1v3c0 .6-.4 1-1 1h-3c-.6 0-1-.4-1-1V3zM5 18c0-.6.4-1 1-1h12c.6 0 1 .4 1 1v1H5z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M17 9V7c0-1.1-.9-2-2-2H7c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h4c1.1 0 2-.9 2-2m0 2v2c0 1.1-.9 2-2 2H7c-1.1 0-2-.9-2-2v-2c0-1.1.9-2 2-2h4c1.1 0 2 .9 2 2z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                Restaurar Base Padrão
+              </button>
+            </div>
+            <p id="restore-feedback" class="inline-feedback" role="status" hidden></p>
+          </section>
         </div>
 
         <section class="card" aria-labelledby="docs-list-title">
@@ -514,6 +551,7 @@
               </p>
             </div>
             <span id="docs-count" class="count-pill"></span>
+            <span id="seed-badge" class="count-pill badge-seed" hidden>Base Oficial</span>
           </div>
           <p id="docs-feedback" class="inline-feedback" role="status" hidden></p>
           <div id="knowledge-docs" class="docs-list"></div>
@@ -540,6 +578,14 @@
           </div>
           <button type="button" id="refresh-tickets-btn" class="btn btn-outline">
             Atualizar fila
+          </button>
+          <button type="button" id="export-csv-btn" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              <polyline points="7 10 12 15 17 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              <line x1="12" y1="15" x2="12" y2="3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            Exportar CSV (Excel)
           </button>
         </div>
 
@@ -666,7 +712,7 @@
             </div>
             <button type="button" id="run-evals-btn" class="btn btn-primary btn-lg">
               <span class="btn-spinner" aria-hidden="true"></span>
-              <span id="run-evals-btn-label">Executar Suíte de Evals (52 Casos)</span>
+              <span id="run-evals-btn-label">Executar Suíte de Evals (<span id="eval-case-count">66+</span> Casos)</span>
             </button>
           </div>
 

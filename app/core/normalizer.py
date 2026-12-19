@@ -29,6 +29,16 @@ SLANG_EXPANSIONS: dict[str, str] = {
     "cmg": "comigo",
     "dps": "depois",
     "hj": "hoje",
+    "motoca": "entregador",
+    "rango": "comida",
+    "aki": "aqui",
+    "2x": "duas vezes",
+    "passaro": "pagaram",
+    "passaram": "pagaram",
+    "aff": "",
+    "msm": "mesmo",
+    "pfv": "por favor",
+    "ctz": "certeza",
 }
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")

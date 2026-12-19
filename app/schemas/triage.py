@@ -162,6 +162,7 @@ class TriageResult(BaseModel):
     synthesizer_used: str
     latency_ms: int = Field(default=0, ge=0)
     fallback_notice: str | None = None
+    secondary_intents: list[Intent] = Field(default_factory=list)
     human_decision: HumanDecision = HumanDecision.PENDENTE
     created_at: datetime
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from app.config import Settings, get_settings
-from app.rag.indexer import index_document
+from app.rag.indexer import index_document, seed_document_id
 from app.rag.parser import SUPPORTED_EXTENSIONS, DocumentParseError
 from app.rag.retriever import HybridKnowledgeRetriever
 from app.schemas.audit import AuditAction, AuditActor
@@ -16,7 +16,7 @@ from app.schemas.knowledge import (
     KnowledgeDocument,
     RetrievedChunk,
 )
-from app.services.errors import BadRequestError, NotFoundError, ValidationError
+from app.services.errors import BadRequestError, ForbiddenError, NotFoundError, ValidationError
 from app.storage.database import Database
 from app.storage.repositories import (
     AuditRepository,
@@ -37,6 +37,7 @@ class KnowledgeService:
         settings: Settings | None = None,
     ) -> None:
         self.settings = settings or get_settings()
+        self.protect_seed_docs = bool(getattr(self.settings, "protect_seed_docs", False))
         self.database = database
         self.retriever = retriever or HybridKnowledgeRetriever(
             database,
@@ -149,11 +150,21 @@ class KnowledgeService:
         return document
 
     def delete_document(self, kb_id: str, doc_id: str) -> KnowledgeDocument:
-        """Remove documento e chunks, reindexa o RAG e registra auditoria."""
+        """Remove documento e chunks, reindexa o RAG e registra auditoria.
+
+        Quando ``protect_seed_docs`` está ativo, documentos originais do seed
+        (IDs ``doc_seed_*``) não podem ser excluídos (HTTP 403).
+        """
         self.get_knowledge_base(kb_id)
         document = self.documents.get(doc_id)
         if document is None or document.kb_id != kb_id:
             raise NotFoundError(f"Documento não encontrado na base '{kb_id}': {doc_id}")
+        if self.protect_seed_docs and doc_id.startswith("doc_seed_"):
+            raise ForbiddenError(
+                f"Documento '{doc_id}' faz parte da base oficial (seed) e não pode "
+                f"ser excluído enquanto PROTECT_SEED_DOCS=true. Use /restore-seed "
+                f"para reverter alterações ou envie documentos novos."
+            )
         deleted = self.documents.delete(doc_id)
         if not deleted:  # pragma: no cover - proteção contra corrida
             raise NotFoundError(f"Documento não encontrado: {doc_id}")
@@ -167,9 +178,54 @@ class KnowledgeService:
                 "document_id": doc_id,
                 "filename": document.filename,
                 "remaining_chunks": remaining_chunks,
+                "seed_protected": self.protect_seed_docs,
             },
         )
         return document
+
+    def restore_seed(self, kb_id: str) -> dict[str, object]:
+        """Reindexa todos os documentos originais do seed da base informada.
+
+        Recria os chunks dos documentos Markdown presentes no diretório de
+        conhecimento, usando IDs determinísticos (doc_seed_*). Documentos
+        enviados pelo usuário (IDs doc_*) são preservados.
+        """
+        self.get_knowledge_base(kb_id)
+        from app.config import get_settings as _gs
+
+        settings = _gs()
+        base_dir = settings.resolve_path(settings.knowledge_bases_dir)
+        kb_dir = base_dir / kb_id
+        indexed = 0
+        if kb_dir.is_dir():
+            for path in sorted(kb_dir.iterdir()):
+                if not path.is_file() or path.suffix.lower() not in SUPPORTED_EXTENSIONS:
+                    continue
+                doc_id = seed_document_id(kb_id, path.name)
+                index_document(
+                    self.database,
+                    kb_id=kb_id,
+                    filename=path.name,
+                    content=path.read_bytes(),
+                    doc_id=doc_id,
+                )
+                indexed += 1
+        self.retriever.reindex(kb_id)
+        self.audit.add(
+            actor=AuditActor.SYSTEM,
+            action=AuditAction.DOCUMENT_INDEXED.value,
+            details={
+                "kb_id": kb_id,
+                "action": "restore_seed",
+                "indexed": indexed,
+            },
+        )
+        return {
+            "kb_id": kb_id,
+            "restored": True,
+            "indexed": indexed,
+            "remaining_chunks": self.chunks.count_by_kb(kb_id),
+        }
 
     def remaining_chunks(self, kb_id: str) -> int:
         """Retorna a quantidade atual de chunks persistidos na base."""

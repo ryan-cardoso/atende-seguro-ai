@@ -36,6 +36,7 @@ _EMPATHY_BY_INTENT: dict[Intent, str] = {
 }
 
 _MAX_EXCERPT_CHARS = 750
+_MAX_CITATIONS = 4
 
 
 def _excerpt(content: str, max_chars: int = _MAX_EXCERPT_CHARS) -> str:
@@ -86,7 +87,7 @@ class DeterministicSynthesizer(ResponseSynthesizer):
             "Com base nas políticas internas recuperadas para este atendimento, segue o "
             "rascunho fundamentado:"
         )
-        for citation in request.citations[:2]:
+        for citation in request.citations[:_MAX_CITATIONS]:
             reference = citation.policy_code or citation.section_title or "Política interna"
             section = citation.section_title or "Seção sem título"
             excerpt = _excerpt(citation.content)

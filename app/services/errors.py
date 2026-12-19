@@ -57,3 +57,10 @@ class ConflictError(ServiceError):
 
     status_code = 409
     code = "CONFLICT"
+
+
+class ForbiddenError(ServiceError):
+    """Operação proibida por regra de proteção (ex.: exclusão de documento seed)."""
+
+    status_code = 403
+    code = "FORBIDDEN"

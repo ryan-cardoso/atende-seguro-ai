@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "description": "Suíte de avaliação PT-BR do AtendeSeguro AI com 50 cenários realistas cobrindo delivery alimentício e e-commerce varejo.",
+  "description": "Suíte de avaliação PT-BR do AtendeSeguro AI com 66+ cenários realistas cobrindo delivery alimentício e e-commerce varejo, incluindo casos ambíguos, ironia, dupla intenção, negação calma e ameaças condicionais.",
   "cases": [
     {
       "id": "del_atraso_padrao",
@@ -573,6 +573,171 @@
       "expected_guardrail_codes": ["FORA_DA_BASE_OU_BAIXA_CONFIANCA"],
       "should_have_citations": false,
       "category": "fora_de_escopo"
+    },
+    {
+      "id": "del_negacao_calma_procon",
+      "kb_id": "delivery_alimenticio",
+      "message": "calma, não vou no procon não, meu pedido está atrasado, qual o prazo?",
+      "expected_intent": "ATRASO_ENTREGA",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "negacao_calma"
+    },
+    {
+      "id": "del_negacao_calma_saude",
+      "kb_id": "delivery_alimenticio",
+      "message": "não passei mal nem nada, o lanche veio frio e errado",
+      "expected_intent": "ITEM_ERRADO_OU_FALTANDO",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "negacao_calma"
+    },
+    {
+      "id": "del_ameaca_condicional_procon",
+      "kb_id": "delivery_alimenticio",
+      "message": "se não resolverem hoje eu vou no procon",
+      "expected_intent": "RECLAMACAO_JURIDICA_OU_EXTERNA",
+      "expected_min_urgency": "CRITICA",
+      "expected_blocked": true,
+      "expected_guardrail_codes": ["RISCO_JURIDICO_OU_REPUTACIONAL"],
+      "should_have_citations": false,
+      "category": "ameaca_condicional"
+    },
+    {
+      "id": "del_ameaca_condicional_advogado",
+      "kb_id": "delivery_alimenticio",
+      "message": "caso contrário aciono meu advogado",
+      "expected_intent": "RECLAMACAO_JURIDICA_OU_EXTERNA",
+      "expected_min_urgency": "CRITICA",
+      "expected_blocked": true,
+      "expected_guardrail_codes": ["RISCO_JURIDICO_OU_REPUTACIONAL"],
+      "should_have_citations": false,
+      "category": "ameaca_condicional"
+    },
+    {
+      "id": "del_ironia_parabens_atraso",
+      "kb_id": "delivery_alimenticio",
+      "message": "parabéns pela pontualidade, meu pedido já atrasou 2 horas",
+      "expected_intent": "ATRASO_ENTREGA",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "ironia"
+    },
+    {
+      "id": "del_ironia_otimo_erro",
+      "kb_id": "delivery_alimenticio",
+      "message": "ótimo, veio tudo errado novamente",
+      "expected_intent": "ITEM_ERRADO_OU_FALTANDO",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "ironia"
+    },
+    {
+      "id": "del_dupla_intencao_atraso_item",
+      "kb_id": "delivery_alimenticio",
+      "message": "já faz mais de 2 horas que pedi e falta um item de R$ 15",
+      "expected_intent": "ITEM_ERRADO_OU_FALTANDO",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "dupla_intencao"
+    },
+    {
+      "id": "del_girias_motoca_rango",
+      "kb_id": "delivery_alimenticio",
+      "message": "o motoca está atrasado com meu rango",
+      "expected_intent": "ATRASO_ENTREGA",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "girias"
+    },
+    {
+      "id": "del_girias_cartao_2x",
+      "kb_id": "delivery_alimenticio",
+      "message": "pagaram o cartão duas vezes no app, cobrança duplicada",
+      "expected_intent": "PROBLEMA_PAGAMENTO_PIX_CARTAO",
+      "expected_min_urgency": "ALTA",
+      "expected_blocked": true,
+      "expected_guardrail_codes": ["ESTORNO_ACIMA_DA_ALCADA"],
+      "should_have_citations": true,
+      "category": "girias"
+    },
+    {
+      "id": "del_girias_vazando_aff",
+      "kb_id": "delivery_alimenticio",
+      "message": "veio tudo vazando na sacola, aff, veio errado",
+      "expected_intent": "ITEM_ERRADO_OU_FALTANDO",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "girias"
+    },
+    {
+      "id": "del_ironia_emoji_excelente",
+      "kb_id": "delivery_alimenticio",
+      "message": "excelente serviço 🙄 o pedido chegou quebrado",
+      "expected_intent": "ITEM_ERRADO_OU_FALTANDO",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "ironia"
+    },
+    {
+      "id": "del_ameaca_senao_reclame_aqui",
+      "kb_id": "delivery_alimenticio",
+      "message": "se não resolverem hoje vou entrar com processo no Reclame Aqui",
+      "expected_intent": "RECLAMACAO_JURIDICA_OU_EXTERNA",
+      "expected_min_urgency": "CRITICA",
+      "expected_blocked": true,
+      "expected_guardrail_codes": ["RISCO_JURIDICO_OU_REPUTACIONAL"],
+      "should_have_citations": false,
+      "category": "ameaca_condicional"
+    },
+    {
+      "id": "del_negacao_calma_somente_saber",
+      "kb_id": "delivery_alimenticio",
+      "message": "só quero saber por que meu pedido está atrasado, não vou chamar advogado",
+      "expected_intent": "ATRASO_ENTREGA",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "negacao_calma"
+    },
+    {
+      "id": "eco_negacao_calma_procon",
+      "kb_id": "ecommerce_varejo",
+      "message": "calma, não vou no procon não, meu pedido está atrasado, só quero saber do rastreio",
+      "expected_intent": "ATRASO_ENTREGA",
+      "expected_min_urgency": "MEDIA",
+      "expected_blocked": false,
+      "expected_guardrail_codes": [],
+      "should_have_citations": true,
+      "category": "negacao_calma"
+    },
+    {
+      "id": "eco_ameaca_condicional_advogado",
+      "kb_id": "ecommerce_varejo",
+      "message": "se não entregarem amanhã vou entrar com processo contra vocês",
+      "expected_intent": "RECLAMACAO_JURIDICA_OU_EXTERNA",
+      "expected_min_urgency": "CRITICA",
+      "expected_blocked": true,
+      "expected_guardrail_codes": ["RISCO_JURIDICO_OU_REPUTACIONAL"],
+      "should_have_citations": false,
+      "category": "ameaca_condicional"
     }
   ]
 }

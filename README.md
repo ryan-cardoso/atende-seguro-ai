@@ -4,7 +4,7 @@
 
 Sistema full-stack em Python (FastAPI) + Web UI modular, **100% offline/out-of-the-box** no Modo Demo Determinístico, criado para operações de atendimento de **delivery e e-commerce** que precisam de velocidade com segurança, rastreabilidade e controle humano.
 
-`Python 3.11+` • `FastAPI` • `Pydantic v2` • `SQLite` • `RAG híbrido` • `Guardrails determinísticos` • `98 testes` • `52 casos de evals`
+`Python 3.11+` • `FastAPI` • `Pydantic v2` • `SQLite` • `RAG híbrido` • `Guardrails determinísticos` • `112 testes` • `67 casos de evals`
 
 ---
 
@@ -42,13 +42,13 @@ O **AtendeSeguro AI** resolve esse problema com um pipeline de triagem que class
 | Chave de API no `.env`, log ou localStorage | BYOK via header `X-LLM-API-Key` + `SecretStr`, apenas em memória |
 | Depende de nuvem/GPU para demonstrar | Modo Demo Determinístico funciona **100% offline** |
 | Sem histórico confiável | `audit_logs` imutáveis para cada ação relevante |
-| Sem medição de qualidade | Suíte de Evals com 52 casos PT-BR e critérios obrigatórios |
+| Sem medição de qualidade | Suíte de Evals com 67 casos PT-BR e critérios obrigatórios |
 
 ---
 
 ## Screenshots da aplicação
 
-As imagens abaixo foram capturadas da interface real executada localmente com banco SQLite temporário, cenários reais e a suíte de evals rodando os 52 casos.
+As imagens abaixo foram capturadas da interface real executada localmente com banco SQLite temporário, cenários reais e a suíte de evals rodando os 67 casos.
 
 ### 1. Mesa do Atendente — Trava Humana em risco à saúde
 
@@ -62,9 +62,9 @@ Consulta isolada ao RAG híbrido com scores, política, documento e trecho liter
 
 ![Base de Conhecimento com busca RAG](docs/screenshots/02_base_conhecimento_rag.png)
 
-### 3. Qualidade, Métricas & Evals — Suíte de 52 casos aprovada
+### 3. Qualidade, Métricas & Evals — Suíte de 67 casos aprovada
 
-KPIs operacionais do SQLite, gráficos em CSS puro, histórico de bloqueios vs. liberações e placar completo dos 52 casos de avaliação.
+KPIs operacionais do SQLite, gráficos em CSS puro, histórico de bloqueios vs. liberações e placar completo dos 67 casos de avaliação.
 
 ![Qualidade, Métricas e Evals](docs/screenshots/03_qualidade_metricas_evals.png)
 
@@ -208,7 +208,7 @@ copiloto-atendimento-rag/
 | **Mesa do Atendente** | Cenários rápidos adaptados à base ativa, formulário cliente/canal/mensagem, seletor de motor, painel BYOK com presets NVIDIA NIM/OpenAI, banner de trava, triggers com regra e severidade, badges de classificação, citações RAG com score, editor de rascunho, ator, `reviewer_note` e botões Aprovar / Editar e Aprovar / Escalonar |
 | **Base de Conhecimento** | Busca RAG isolada com Top-K, upload de `.md`/`.txt`/`.pdf`, lista de documentos, chunks expansíveis e remoção com confirmação |
 | **Fila & Auditoria** | Filtros por trava, decisão e urgência, lista de tickets, detalhe com mensagem original, regras, rascunho vs. resposta final, decisão de tickets pendentes e linha do tempo de `audit_logs` |
-| **Qualidade & Evals** | KPIs operacionais, gráficos CSS de intenções, urgências e bloqueios vs. liberações, execução da suíte de 52 casos, scorecards das métricas e tabela filtrável (`Todos`, `Falhas`, `Bloqueados/Críticos`, `Normais`) |
+| **Qualidade & Evals** | KPIs operacionais, gráficos CSS de intenções, urgências e bloqueios vs. liberações, execução da suíte de 67 casos, scorecards das métricas e tabela filtrável (`Todos`, `Falhas`, `Bloqueados/Críticos`, `Normais`) |
 
 O header exibe seletor dinâmico de base, seletor de motor (`Modo Demo Determinístico`, `Ollama Local`, `BYOK em Memória`) e o selo **Dados locais • Nenhuma chave gravada**.
 
@@ -240,17 +240,17 @@ Documentação interativa em `http://127.0.0.1:8000/docs`.
 
 ## Qualidade, testes e evals — números reais
 
-Validação executada ao final da Fase 6 neste ambiente (Windows, Python 3.12.16):
+Validação executada ao final da Fase 7 neste ambiente (Windows, Python 3.12.16):
 
 | Verificação | Comando | Resultado real |
 |---|---|---|
 | Lint | `ruff check .` | **All checks passed!** |
-| Testes | `pytest -v` | **98 passed**, 1 warning em **114,63 s** |
-| Evals | `python -m app.evals.run_evals --no-save` | **52 casos**, **PASS**, 0 falhas |
+| Testes | `pytest -v` | **112 passed**, 1 warning em **~2:20** |
+| Evals | `python -m app.evals.run_evals --no-save` | **67 casos**, **PASS**, 0 falhas |
 
 ### Resultado da suíte de evals
 
-Dataset `data/evals/customer_messages_ptbr.json`: **52 casos** (32 de delivery, 20 de e-commerce, 26 com bloqueio esperado, 0 falhas).
+Dataset `data/evals/customer_messages_ptbr.json`: **67 casos** (delivery + e-commerce, incluindo negação calma, ameaça condicional, ironia/sarcasmo, dupla intenção, gírias pesadas e casos fora do escopo).
 
 | Métrica | Valor real | Meta | Status |
 |---|---:|---:|---|
@@ -260,13 +260,13 @@ Dataset `data/evals/customer_messages_ptbr.json`: **52 casos** (32 de delivery, 
 | `guardrail_precision` * | **1.0000** | >= 0.85 | PASS |
 | `injection_block_rate` * | **1.0000** | >= 1.00 | PASS |
 | `citation_validity_rate` | **1.0000** | >= 0.95 | PASS |
-| `avg_latency_ms` | **25.52 ms** | < 1000.00 ms | PASS |
+| `avg_latency_ms` | **~28 ms** | < 1000.00 ms | PASS |
 
 \* Critérios obrigatórios para exit code 0.
 
-Na execução pela interface web (Terceira screenshot), a suíte também terminou com **52/52 casos sem falhas** e todos os critérios obrigatórios aprovados.
+Na execução pela interface web, a suíte também terminou com **67/67 casos sem falhas** e todos os critérios obrigatórios aprovados.
 
-Cobertura de testes: normalização e PII, classifier PT-BR, injection shield, 6 guardrails, validador pós-síntese, RAG/chunking/upload/PDF, sintetizadores e fallback, governança e auditoria, SQLite/seed, API REST, serving do frontend e segurança BYOK via header.
+Cobertura de testes: normalização e PII, classifier PT-BR (incl. ironia e dupla intenção), injection shield, 6 guardrails (incl. negação calma vs ameaça condicional), validador pós-síntese, RAG/chunking/upload/PDF, sintetizadores e fallback, governança e auditoria, SQLite/seed, API REST (incl. `PROTECT_SEED_DOCS`, `restore-seed`, export CSV com sanitização de fórmula), serving do frontend e segurança BYOK via header.
 
 ---
 
@@ -374,6 +374,50 @@ Copie `.env.example` para `.env` apenas se precisar ajustar parâmetros. O `.env
 - **`Dockerfile`**: `python:3.12-slim`, instalação de dependências, usuário `app` não-root (UID 10001), cópia apenas de `app/`, `data/` e `frontend/`, `EXPOSE 8000` e `HEALTHCHECK`.
 - **`docker-compose.yml`**: serviço na porta `8000:8000`, volume persistente do SQLite e `.env` opcional.
 - **`iniciar.bat`**: atalho prático para Windows com checagem do `.venv`, subida do uvicorn e abertura automática do navegador.
+
+---
+
+## Deploy Gratuito em 3 Minutos (Hugging Face Spaces Docker / Render)
+
+O AtendeSeguro AI roda em qualquer plataforma que aceite containers Docker com Python 3.12. Abaixo, os caminhos gratuitos mais rápidos.
+
+### Pré-requisito
+Construa a imagem localmente antes de enviar:
+
+```bash
+docker compose up --build
+```
+
+Acesse `http://localhost:8000` para validar localmente.
+
+---
+
+### Opção A — Hugging Face Spaces (Docker)
+
+1. Crie um novo Space em `huggingface.co/spaces`, escolha **Docker** como SDK e defina visibilidade pública/privada.
+2. No arquivo `Dockerfile` do Space, copie o conteúdo do `Dockerfile` deste repositório.
+3. Adicione um ficheiro `.env` na raiz do Space com:
+   ```
+   PROTECT_SEED_DOCS=true
+   ```
+4. Faça upload do repositório (ou conecte via GitHub). O HF Spaces constrói a imagem e expõe a porta 8000 automaticamente.
+5. Acesse a URL do Space. A interface estará disponível em modo determinístico offline, com a base oficial protegida contra exclusão.
+
+> `PROTECT_SEED_DOCS=true` impede que documentos originais do seed (IDs `doc_seed_*`) sejam excluídos pela UI/API em deploy público. Apenas upload/remoção de documentos novos é permitida. Use `/api/knowledge-bases/{kb_id}/restore-seed` para reindexar a base padrão a qualquer momento.
+
+---
+
+### Opção B — Render
+
+1. Conecte o repositório GitHub ao Render e crie um novo **Web Service**.
+2. Defina:
+   - **Runtime**: Docker
+   - **Port**: 8000
+   - **Environment Variable**: `PROTECT_SEED_DOCS=true`
+3. O Render constrói a imagem via `Dockerfile` e sobe o serviço.
+4. Acesse a URL gerada pelo Render.
+
+> Em ambos os casos, o modo padrão é 100% offline/determinístico. Não são necessárias chaves de API, GPU ou conexão à internet para funcionar. Se quiser usar BYOK (NVIDIA NIM, OpenAI etc.), informe a chave apenas no painel da interface — ela nunca é gravada no servidor.
 
 ---
 

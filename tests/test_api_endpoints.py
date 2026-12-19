@@ -404,6 +404,134 @@ def test_metrics_overview_and_evals_endpoints(client: TestClient) -> None:
     assert len(runs.json()) == 1
 
 
+def test_protect_seed_docs_bloqueia_exclusao_documento_seed(tmp_path: Path) -> None:
+    """PROTECT_SEED_DOCS=true deve bloquear exclusão de docs seed com HTTP 403."""
+    settings = _settings(tmp_path)
+    settings.protect_seed_docs = True
+    app = create_app(settings=settings)
+    with TestClient(app) as test_client:
+        bases = test_client.get("/api/knowledge-bases").json()
+        by_id = {item["id"]: item for item in bases}
+        docs = test_client.get(
+            f"/api/knowledge-bases/{by_id['delivery_alimenticio']['id']}/documents"
+        ).json()
+        seed_docs = [d for d in docs if d["id"].startswith("doc_seed_")]
+        assert seed_docs, "Esperava documentos do seed na base"
+
+        # Tentativa de excluir documento seed deve retornar 403
+        deleted = test_client.delete(
+            f"/api/knowledge-bases/{by_id['delivery_alimenticio']['id']}/documents/{seed_docs[0]['id']}"
+        )
+        assert deleted.status_code == 403
+        assert deleted.json()["code"] == "FORBIDDEN"
+
+        # Documentos novos devem poder ser excluídos normalmente
+        markdown = ("# Política Teste\n\nConteúdo de teste.\n").encode()
+        upload = test_client.post(
+            "/api/knowledge-bases/delivery_alimenticio/documents",
+            files={"file": ("05_teste.md", markdown, "text/markdown")},
+        )
+        assert upload.status_code == 201
+        new_doc_id = upload.json()["id"]
+
+        deleted_new = test_client.delete(
+            f"/api/knowledge-bases/{by_id['delivery_alimenticio']['id']}/documents/{new_doc_id}"
+        )
+        assert deleted_new.status_code == 200
+
+
+def test_restore_seed_endpoint_reindexa_seed(tmp_path: Path) -> None:
+    """POST /restore-seed deve reindexar documentos do seed."""
+    settings = _settings(tmp_path)
+    settings.protect_seed_docs = True
+    app = create_app(settings=settings)
+    with TestClient(app) as test_client:
+        bases = test_client.get("/api/knowledge-bases").json()
+        by_id = {item["id"]: item for item in bases}
+        kb_id = by_id["delivery_alimenticio"]["id"]
+
+        # Remove um documento seed (bloqueado por protect_seed_docs)
+        docs = test_client.get(f"/api/knowledge-bases/{kb_id}/documents").json()
+        seed_docs = [d for d in docs if d["id"].startswith("doc_seed_")]
+        assert seed_docs
+
+        # Restauração deve reindexar todos os docs do seed
+        restore = test_client.post(f"/api/knowledge-bases/{kb_id}/restore-seed")
+        assert restore.status_code == 200
+        body = restore.json()
+        assert body["restored"] is True
+        assert body["indexed"] >= 1
+
+        # Depois da restauração, docs do seed devem estar presentes
+        docs_after = test_client.get(f"/api/knowledge-bases/{kb_id}/documents").json()
+        seed_ids_after = {d["id"] for d in docs_after if d["id"].startswith("doc_seed_")}
+        assert seed_ids_after == {d["id"] for d in seed_docs}
+
+
+def test_export_tickets_csv_sanitizes_formula_injection(tmp_path: Path) -> None:
+    """Export CSV deve sanitizar células iniciadas com =, +, -, @."""
+    settings = _settings(tmp_path)
+    app = create_app(settings=settings)
+    with TestClient(app) as test_client:
+        # Cria um ticket com mensagem que começa com caracteres perigosos
+        test_client.post(
+            "/api/triage/analyze",
+            json={
+                "customer_name": "=CMD|' /C calc'!A0",
+                "message": "meu pedido está atrasado",
+            },
+        )
+        test_client.post(
+            "/api/triage/analyze",
+            json={
+                "customer_name": "+EVIL",
+                "message": "não recebi meu pedido",
+            },
+        )
+
+        export = test_client.get("/api/triage/tickets/export?format=csv")
+        assert export.status_code == 200
+        assert export.headers["content-type"].startswith("text/csv")
+        content = export.text
+        # UTF-8 BOM deve estar presente
+        assert content.startswith("\ufeff")
+        # Células perigosas devem ser prefixadas com apóstrofo
+        assert "'=CMD|' /C calc'!A0" in content
+        assert "'+EVIL" in content
+        # Delimitador deve ser ponto-e-vírgula
+        assert ";" in content
+
+
+def test_export_tickets_json(tmp_path: Path) -> None:
+    """Export JSON deve retornar tickets válidos."""
+    settings = _settings(tmp_path)
+    app = create_app(settings=settings)
+    with TestClient(app) as test_client:
+        test_client.post(
+            "/api/triage/analyze",
+            json={
+                "customer_name": "Cliente Teste",
+                "message": "meu pedido está atrasado",
+            },
+        )
+
+        export = test_client.get("/api/triage/tickets/export?format=json")
+        assert export.status_code == 200
+        assert export.headers["content-type"].startswith("application/json")
+        payload = export.json()
+        assert isinstance(payload, list)
+        assert len(payload) >= 1
+
+
+def test_export_route_before_ticket_id_route(tmp_path: Path) -> None:
+    """Rota /export deve ser acessível sem conflitar com /{ticket_id}."""
+    settings = _settings(tmp_path)
+    app = create_app(settings=settings)
+    with TestClient(app) as test_client:
+        export = test_client.get("/api/triage/tickets/export?format=csv")
+        assert export.status_code == 200
+
+
 def test_frontend_is_mounted_only_when_directory_exists(tmp_path: Path) -> None:
     frontend_dir = tmp_path / "frontend"
     frontend_dir.mkdir()

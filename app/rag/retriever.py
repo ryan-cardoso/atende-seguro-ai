@@ -424,3 +424,38 @@ class HybridKnowledgeRetriever(KnowledgeRetriever):
 
         scored.sort(key=lambda item: (-item.score, item.chunk_id))
         return scored[:top_k]
+
+    def search_diverse(
+        self, kb_id: str, query: str, top_k: int = 4
+    ) -> list[RetrievedChunk]:
+        """Busca com garantia de diversidade de códigos de política.
+
+        Quando a consulta abrange múltiplos assuntos (ex.: atraso + item
+        faltando), assegura que pelo menos um trecho de cada código de política
+        representado nos resultados apareça, evitando que o sintetizador cubra
+        apenas uma política. Útil para mensagens de dupla intenção.
+        """
+        initial = self.search(kb_id, query, top_k=max(top_k * 2, 8))
+        if not initial:
+            return []
+
+        diverse: list[RetrievedChunk] = []
+        seen_codes: set[str] = set()
+        remaining: list[RetrievedChunk] = []
+
+        # Primeira passagem: um melhor chunk por código de política, por score.
+        for chunk in initial:
+            code = chunk.policy_code
+            if code not in seen_codes:
+                diverse.append(chunk)
+                seen_codes.add(code)
+            else:
+                remaining.append(chunk)
+
+        # Preenche o restante com os próximos melhores, independentemente do código.
+        for chunk in remaining:
+            if len(diverse) >= top_k:
+                break
+            diverse.append(chunk)
+
+        return diverse[:top_k]

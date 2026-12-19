@@ -163,15 +163,26 @@ class TriageService:
         normalized_message = normalize_text(request.message)
         injection = detect_prompt_injection(request.message)
 
-        # 3. Busca RAG na base selecionada.
-        retrieved = self.retriever.search(kb_id, normalized_message, top_k=self.settings.top_k)
-        retrieval_top_score = retrieved[0].score if retrieved else 0.0
-        citations = self._citations_from_retrieval(retrieved, threshold)
-
-        # 4. Classificação determinística (intenção, urgência e sentimento).
+        # 3. Classificação determinística (intenção, urgência e sentimento).
+        #    Executada antes da busca para detectar multi-intenção e usar
+        #    busca diversificada quando necessário.
         classification: ClassificationResult = classify_message(
             request.message, kb_id=kb_id
         )
+
+        # 4. Busca RAG na base selecionada. Quando há múltiplas intenções
+        #    (ex.: atraso + item faltando), busca diversificada garante
+        #    trechos de todos os tópicos relevantes.
+        if classification.secondary_intents:
+            retrieved = self.retriever.search_diverse(
+                kb_id, normalized_message, top_k=self.settings.top_k
+            )
+        else:
+            retrieved = self.retriever.search(
+                kb_id, normalized_message, top_k=self.settings.top_k
+            )
+        retrieval_top_score = retrieved[0].score if retrieved else 0.0
+        citations = self._citations_from_retrieval(retrieved, threshold)
 
         # 5. Avaliação das seis travas determinísticas.
         guardrail_evaluation: GuardrailEvaluation = evaluate_guardrails(
@@ -222,6 +233,12 @@ class TriageService:
         matched_signals.append(
             f"guardrail_status: {guardrail_evaluation.status.value}"
         )
+
+        if classification.secondary_intents:
+            matched_signals.append(
+                "secondary_intents: "
+                + ", ".join(i.value for i in classification.secondary_intents)
+            )
 
         latency_ms = max(0, int(round((time.perf_counter() - started) * 1000)))
         created_at = utc_now()
@@ -289,6 +306,7 @@ class TriageService:
             synthesizer_used=raw_result.synthesizer_used,
             latency_ms=latency_ms,
             fallback_notice=fallback_notice,
+            secondary_intents=classification.secondary_intents,
             human_decision=HumanDecision.PENDENTE,
             created_at=created_at,
         )

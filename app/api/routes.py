@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import csv
+import io
+import json
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, Header, Query, Request, UploadFile, status
+from fastapi.responses import Response
 from pydantic import SecretStr
 
 from app.schemas.evals import (
@@ -140,6 +144,15 @@ def delete_document(kb_id: str, doc_id: str, request: Request) -> dict[str, obje
     }
 
 
+@router.post(
+    "/knowledge-bases/{kb_id}/restore-seed",
+    tags=["conhecimento"],
+)
+def restore_seed(kb_id: str, request: Request) -> dict[str, object]:
+    service = _container(request).knowledge
+    return service.restore_seed(kb_id)
+
+
 @router.get(
     "/knowledge-bases/{kb_id}/chunks",
     response_model=list[KnowledgeChunk],
@@ -245,6 +258,117 @@ def list_tickets_alias(
 ) -> list[Ticket]:
     return _list_tickets_impl(
         request, kb_id, guardrail_status, human_decision, urgency, limit, offset
+    )
+
+
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@")
+
+
+def _sanitize_csv_cell(value: object) -> str:
+    """Sanitiza célula CSV contra fórmula injeção (CSV Formula Injection).
+
+    Células iniciadas por ``=``, ``+``, ``-`` ou ``@`` (mesmo após espaços)
+    recebem um apóstrofo à esquerda para forçar interpretação como texto.
+    """
+    if value is None:
+        return ""
+    text = str(value)
+    stripped = text.lstrip()
+    if stripped and stripped[0] in _CSV_FORMULA_PREFIXES:
+        return "'" + text
+    return text
+
+
+def _build_tickets_csv(tickets: list[Ticket]) -> str:
+    """Constrói conteúdo CSV (UTF-8 com BOM, delimitador ;) dos tickets."""
+    output = io.StringIO()
+    writer = csv.writer(output, delimiter=";", quoting=csv.QUOTE_MINIMAL)
+    header = [
+        "id",
+        "kb_id",
+        "customer_name",
+        "channel",
+        "customer_message",
+        "intent",
+        "urgency",
+        "sentiment",
+        "confidence_score",
+        "retrieval_top_score",
+        "guardrail_status",
+        "guardrail_codes",
+        "citations_count",
+        "suggested_reply",
+        "final_reply",
+        "synthesizer_used",
+        "latency_ms",
+        "human_decision",
+        "reviewer_note",
+        "created_at",
+        "resolved_at",
+    ]
+    writer.writerow(header)
+    for ticket in tickets:
+        trigger_codes = ";".join(t.code.value for t in ticket.guardrail_triggers)
+        writer.writerow(
+            [
+                _sanitize_csv_cell(ticket.id),
+                _sanitize_csv_cell(ticket.kb_id),
+                _sanitize_csv_cell(ticket.customer_name),
+                _sanitize_csv_cell(ticket.channel),
+                _sanitize_csv_cell(ticket.customer_message),
+                _sanitize_csv_cell(ticket.intent.value),
+                _sanitize_csv_cell(ticket.urgency.value),
+                _sanitize_csv_cell(ticket.sentiment.value),
+                _sanitize_csv_cell(ticket.confidence_score),
+                _sanitize_csv_cell(ticket.retrieval_top_score),
+                _sanitize_csv_cell(ticket.guardrail_status.value),
+                _sanitize_csv_cell(trigger_codes),
+                _sanitize_csv_cell(len(ticket.citations)),
+                _sanitize_csv_cell(ticket.suggested_reply),
+                _sanitize_csv_cell(ticket.final_reply or ""),
+                _sanitize_csv_cell(ticket.synthesizer_used),
+                _sanitize_csv_cell(ticket.latency_ms),
+                _sanitize_csv_cell(ticket.human_decision.value),
+                _sanitize_csv_cell(ticket.reviewer_note or ""),
+                _sanitize_csv_cell(ticket.created_at.isoformat() if ticket.created_at else ""),
+                _sanitize_csv_cell(ticket.resolved_at.isoformat() if ticket.resolved_at else ""),
+            ]
+        )
+    return output.getvalue()
+
+
+@router.get("/triage/tickets/export", tags=["triagem"])
+def export_tickets(
+    request: Request,
+    format: Annotated[str, Query(pattern="^(csv|json)$")] = "csv",
+) -> Response:
+    """Exporta tickets em CSV (Excel) ou JSON.
+
+    O CSV usa codificação UTF-8 com BOM (``utf-8-sig``), delimitador ``;`` e
+    sanitização contra CSV Formula Injection para células iniciadas em ``=``,
+    ``+``, ``-`` ou ``@``.
+    """
+    container = _container(request)
+    tickets = container.triage.list_tickets(limit=10000)
+
+    if format == "json":
+        payload = [ticket.model_dump(mode="json") for ticket in tickets]
+        content = json.dumps(payload, ensure_ascii=False, indent=2)
+        return Response(
+            content=content,
+            media_type="application/json; charset=utf-8",
+            headers={
+                "Content-Disposition": 'attachment; filename="tickets_export.json"'
+            },
+        )
+
+    csv_text = _build_tickets_csv(tickets)
+    return Response(
+        content=csv_text.encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="tickets_export.csv"'
+        },
     )
 
 

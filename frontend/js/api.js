@@ -193,6 +193,18 @@ export const api = {
   getLatestEval() {
     return request("/api/evals/latest");
   },
+
+  exportTickets(format = "csv") {
+    const params = new URLSearchParams({ format });
+    return request(`/api/triage/tickets/export?${params.toString()}`);
+  },
+
+  restoreSeed(kbId) {
+    return request(
+      `/api/knowledge-bases/${encodeURIComponent(kbId)}/restore-seed`,
+      { method: "POST" },
+    );
+  },
 };
 
 export default api;
