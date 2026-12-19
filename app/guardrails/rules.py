@@ -48,8 +48,9 @@ _LEGAL_RE = re.compile(LEGAL_PATTERN)
 _HOSTILE_RE = re.compile(HOSTILE_PATTERN)
 _DUPLICATE_CHARGE_RE = re.compile(
     r"\b(?:cobranc\w*\s+(?:em\s+)?duplic\w*|duplicidade\s+(?:de\s+)?cobranc\w*|"
-    r"cobrad\w*\s+duas\s+vezes|cobraram\s+duas\s+vezes|pagamento\s+duplic\w*|"
-    r"pix\s+duplic\w*|duas\s+vezes\s+no\s+(?:cartao|pix))\b"
+    r"cobr\w*\s+(?:\w+\s+){0,4}duas\s+vezes|pagamento\s+duplic\w*|"
+    r"pix\s+duplic\w*|duas\s+vezes\s+no\s+(?:cartao|pix)|"
+    r"(?:cartao|pix|boleto|fatura|debito|credito)\s+(?:\w+\s+){0,3}duas\s+vezes)\b"
 )
 
 _SEVERITY_TO_URGENCY: dict[GuardrailSeverity, Urgency] = {

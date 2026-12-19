@@ -239,6 +239,13 @@ class IntentDistributionItem(BaseModel):
     count: int
 
 
+class UrgencyDistributionItem(BaseModel):
+    """Contagem de tickets por urgência."""
+
+    urgency: Urgency
+    count: int
+
+
 class MetricsOverview(BaseModel):
     """Métricas operacionais consolidadas para o painel de qualidade."""
 
@@ -252,3 +259,4 @@ class MetricsOverview(BaseModel):
     avg_latency_ms: float = 0.0
     estimated_minutes_saved: float = 0.0
     intent_distribution: list[IntentDistributionItem] = Field(default_factory=list)
+    urgency_distribution: list[UrgencyDistributionItem] = Field(default_factory=list)

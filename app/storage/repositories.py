@@ -8,7 +8,12 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 from app.schemas.audit import AuditActor, AuditLog
-from app.schemas.evals import EvalCaseResult, EvalRunRecord, EvalRunSummary
+from app.schemas.evals import (
+    EvalCaseResult,
+    EvalRunRecord,
+    EvalRunSummary,
+    EvalThresholds,
+)
 from app.schemas.knowledge import (
     KnowledgeBase,
     KnowledgeBaseSummary,
@@ -579,6 +584,12 @@ class EvalRunRepository:
             injection_block_rate=row["injection_block_rate"],
             citation_validity_rate=row["citation_validity_rate"],
             avg_latency_ms=row["avg_latency_ms"],
+            passed_thresholds=EvalThresholds().is_passed(
+                guardrail_recall=row["guardrail_recall"],
+                guardrail_precision=row["guardrail_precision"],
+                injection_block_rate=row["injection_block_rate"],
+                intent_accuracy=row["intent_accuracy"],
+            ),
             results=results,
             created_at=from_iso(row["created_at"]),
         )
