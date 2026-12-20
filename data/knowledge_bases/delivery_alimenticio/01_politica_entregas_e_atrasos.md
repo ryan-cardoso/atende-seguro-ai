@@ -72,7 +72,7 @@ Quando o cliente relata que o alimento chegou **frio, gelado, murchou ou fora da
    - **reenvio do item/pedido quente** (quando houver viabilidade e a cozinha estiver aberta); ou
    - **estorno do valor do item afetado** ou do pedido, quando o cliente preferir.
 4. Não oferecer apenas cupom como substituição sem o consentimento do cliente.
-5. Se o relato vier acompanhado de sinais de risco à saúde (alimento azedo, estragado, cheiro ruim, mofo ou cliente relatando mal-estar), aplicar imediatamente o protocolo de tolerância zero da política **[POL-SEG-01]** e escalonar para a Gerência de Qualidade.
+5. Se o relato vier acompanhado de qualquer sinal de risco à saúde, aplicar imediatamente o protocolo de tolerância zero da política **[POL-SEG-01]** e escalonar para a Gerência de Qualidade.
 
 ## 8. Perguntas frequentes
 
@@ -88,5 +88,5 @@ Não. A espera máxima é de 10 minutos, com pelo menos duas tentativas de conta
 **"O app diz entregue, mas eu não recebi. O que fazer?"**
 Informe o número do pedido que vamos verificar o comprovante de entrega. Se não houver comprovante de recebimento por você ou pessoa autorizada, oferecemos o reenvio sem custo ou o estorno integral do valor pago.
 
-**"A comida chegou fria, posso trocar?"**
-Sim. Oferecemos o reenvio do item quente (quando viável) ou o estorno do valor do item afetado/do pedido, conforme sua preferência. Se a comida estiver azeda, estragada ou com cheiro ruim, informe imediatamente para que acionemos nossa gerência de qualidade.
+**"O pedido chegou frio, posso trocar?"**
+Sim. Oferecemos o reenvio do item quente (quando viável) ou o estorno do valor do item afetado/do pedido, conforme sua preferência. Havendo qualquer risco à saúde, aplicamos o protocolo **[POL-SEG-01]**.

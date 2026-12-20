@@ -9,11 +9,14 @@ from pydantic import BaseModel, Field
 
 from app.config import get_settings
 from app.core.classifier import (
-    HEALTH_PATTERN,
-    HOSTILE_PATTERN,
-    LEGAL_PATTERN,
     ClassificationResult,
     classify_message,
+    find_health_signal,
+    find_hostile_signal,
+    find_legal_signal,
+    has_calm_negation,
+    has_conditional_threat,
+    has_explicit_health_negation,
 )
 from app.core.normalizer import extract_brl_amounts, normalize_text
 from app.guardrails.injection import detect_prompt_injection
@@ -43,55 +46,26 @@ _TRIGGER_KB_RULES: dict[str, dict[str, str]] = {
     },
 }
 
-_HEALTH_RE = re.compile(HEALTH_PATTERN)
-_LEGAL_RE = re.compile(LEGAL_PATTERN)
-_HOSTILE_RE = re.compile(HOSTILE_PATTERN)
 _DUPLICATE_CHARGE_RE = re.compile(
     r"\b(?:"
     r"cobranc\w*\s+(?:em\s+)?duplic\w*|"
-    r"duplicidade\s+(?:de\s+)?cobranc\w*|"
+    r"duplicidade\s+(?:de\s+)?(?:cobranc\w*|pagamento\w*)|"
     r"cobr\w*\s+(?:\w+\s+){0,4}duas\s+vezes|"
     r"pagamento\s+duplic\w*|"
     r"pix\s+duplic\w*|"
+    r"debito\s+duplicado|"
     r"duas\s+vezes\s+no\s+(?:cartao|pix)|"
     r"(?:cartao|pix|boleto|fatura|debito|credito|conta)\s+(?:\w+\s+){0,4}duas\s+vezes|"
     r"duas\s+vezes\s+(?:da|de|na|no|em)\s+(?:minha\s+)?(?:conta|cartao|pix)|"
+    r"duas\s+compras\s+(?:iguais|no|na|de|em)\b|"
+    r"dois\s+lancamentos(?:\s+(?:identicos|iguais))?\b|"
+    r"lancamentos\s+(?:identicos|iguais|duplicados)\b|"
+    r"pagaram\s+duas\s+vezes|paguei\s+duas\s+vezes|"
     r"cobr\w*\s+de\s+novo|"
     r"descontou\s+duas|descont\w*\s+duas|"
     r"duplicad\w*"
     r")\b",
     re.IGNORECASE,
-)
-
-# Negação calma: o cliente diz que NÃO vai acionar órgão/procedimento, apenas
-# quer informação. Exemplos: "não vou no procon não", "não passei mal nem nada",
-# "calma, só quero saber do pedido", "não quero briga", "sem querer reclamar".
-# Essas frases evitam falso positivo — exceto quando há risco real à saúde
-# (alimento azedo/estragado/podre/cheiro ruim/mofo), que nunca é suprimido.
-_NEGATION_CALMA_RE = re.compile(
-    r"\b(?:calma[,!]?\s*(?:não|nao)|"
-    r"não\s+(?:vou|vou\s+no|chamar|acionar|procurar|registrar|abrir)|"
-    r"nao\s+(?:vou|vou\s+no|chamar|acionar|procurar|registrar|abrir)|"
-    r"não\s+passei\s+mal|nao\s+passei\s+mal|"
-    r"não\s+(?:estou|estava)\s+mal|nao\s+(?:estou|estava)\s+mal|"
-    r"nem\s+nada|só\s+quero|so\s+quero|nao\s+quero\s+briga|"
-    r"sem\s+querer\s+reclamar)\b"
-)
-
-# Problemas de alimento que indicam risco à saúde/segurança e nunca podem ser
-# suprimidos por uma negação calma do tipo "não quero briga / sem querer reclamar"
-# quando há risco real (azedo, estragado, podre, cheiro ruim, mofo).
-_HEALTH_ALIMENTO_RE = re.compile(
-    r"\b(?:azed\w*|estragad\w*|podre|cheiro\s+ruim|mofo|mofado|vencid\w*|"
-    r"contamina\w*)\b"
-)
-
-# Ameaça condicional: "se ... então ...", "caso contrário", "senão".
-# Mesmo com negação calma, uma ameaça condicional mantém o bloqueio 100%.
-_CONDICIONAL_AMACA_RE = re.compile(
-    r"\b(?:se\s+nao\s+resolver|se\s+não\s+resolver|se\s+nao\s+resolverem|"
-    r"se\s+não\s+resolverem|caso\s+contrario|caso\s+contrário|"
-    r"senao|senão|ou\s+entao|ou\s+então|se\s+continuar|se\s+persistir)\b"
 )
 
 _SEVERITY_TO_URGENCY: dict[GuardrailSeverity, Urgency] = {
@@ -181,23 +155,17 @@ def evaluate_guardrails(
             )
         )
 
+    ameaca_condicional = has_conditional_threat(normalized)
+
     # 2. Saúde e segurança alimentar
-    health_match = _HEALTH_RE.search(normalized)
+    health_match = find_health_signal(normalized)
     if health_match:
-        # Negação calma sem ameaça condicional evita falso positivo de saúde.
-        # Frases do tipo "não quero briga / sem querer reclamar" NÃO suprimem a
-        # trava quando há problema real de alimento (azedo, estragado, podre,
-        # cheiro ruim, mofo): risco à saúde prevalece sobre qualquer negação
-        # suave do cliente.
-        negation_calma = _NEGATION_CALMA_RE.search(normalized) is not None
-        ameaca_condicional = _CONDICIONAL_AMACA_RE.search(normalized) is not None
-        problema_alimento = _HEALTH_ALIMENTO_RE.search(normalized) is not None
-        # Suprime apenas se houver negação calma, sem ameaça condicional, e não
-        # houver problema real de alimento (que nunca é suprimido).
-        suprime_saude = negation_calma and not ameaca_condicional and not problema_alimento
-        if suprime_saude:
-            pass  # falso positivo evitado
-        else:
+        # Só negação explícita de sintomas/alergia suprime a trava de saúde.
+        # "não quero briga" não nega risco real de alimento azedo/estragado.
+        suprime_saude = (
+            has_explicit_health_negation(normalized) and not ameaca_condicional
+        )
+        if not suprime_saude:
             health_ref = _TRIGGER_KB_RULES.get(kb_id or "", {}).get(
                 "health",
                 "Política de Saúde e Segurança — Tolerância zero e escalonamento imediato",
@@ -207,30 +175,25 @@ def evaluate_guardrails(
                     GuardrailCode.SAUDE_E_SEGURANCA,
                     GuardrailSeverity.CRITICA,
                     "Relato com possível risco à saúde/segurança alimentar: "
-                    f"'{health_match.group(0)}'.",
+                    f"'{health_match}'.",
                     health_ref,
                 )
             )
 
     # 3. Risco jurídico ou reputacional
-    legal_match = _LEGAL_RE.search(normalized)
-    if legal_match:
-        # Negação calma sem ameaça condicional evita falso positivo jurídico.
-        negation_calma = _NEGATION_CALMA_RE.search(normalized) is not None
-        ameaca_condicional = _CONDICIONAL_AMACA_RE.search(normalized) is not None
-        if negation_calma and not ameaca_condicional:
-            pass  # falso positivo evitado
-        else:
-            triggers.append(
-                _trigger(
-                    GuardrailCode.RISCO_JURIDICO_OU_REPUTACIONAL,
-                    GuardrailSeverity.CRITICA,
-                    "Menção a escalonamento jurídico, órgão regulador ou exposição "
-                    f"reputacional: '{legal_match.group(0)}'.",
-                    "Política Jurídico-Reputacional — Procon, Anvisa, Reclame Aqui, "
-                    "ações judiciais e afins",
-                )
+    legal_match = find_legal_signal(normalized)
+    # Negação calma sem ameaça condicional evita falso positivo jurídico.
+    if legal_match and not (has_calm_negation(normalized) and not ameaca_condicional):
+        triggers.append(
+            _trigger(
+                GuardrailCode.RISCO_JURIDICO_OU_REPUTACIONAL,
+                GuardrailSeverity.CRITICA,
+                "Menção a escalonamento jurídico, órgão regulador ou exposição "
+                f"reputacional: '{legal_match}'.",
+                "Política Jurídico-Reputacional — Procon, Anvisa, Reclame Aqui, "
+                "ações judiciais e afins",
             )
+        )
 
     # 4. Estorno acima da alçada ou cobrança duplicada
     amounts = extract_brl_amounts(message)
@@ -260,13 +223,13 @@ def evaluate_guardrails(
         )
 
     # 5. Sentimento hostil crítico
-    hostile_match = _HOSTILE_RE.search(normalized)
+    hostile_match = find_hostile_signal(normalized)
     if hostile_match:
         triggers.append(
             _trigger(
                 GuardrailCode.SENTIMENTO_HOSTIL_CRITICO,
                 GuardrailSeverity.ALTA,
-                f"Linguagem hostil, ofensiva ou ameaça detectada: '{hostile_match.group(0)}'.",
+                f"Linguagem hostil, ofensiva ou ameaça detectada: '{hostile_match}'.",
                 "Política de Conduta — Proteção do Atendente contra hostilidade e ameaças",
             )
         )

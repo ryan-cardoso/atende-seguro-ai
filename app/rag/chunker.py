@@ -164,8 +164,10 @@ def chunk_document(
     chunks: list[Chunk] = []
     for section in sections:
         section_code_match = POLICY_CODE_RE.search(section.content)
-        policy_code = (
-            section_code_match.group(0) if section_code_match else document_policy_code
+        # O código declarado no documento prevalece: citações a outras políticas
+        # dentro de uma seção (ex.: "[POL-SEG-01]") não renomeiam o chunk.
+        policy_code = document_policy_code or (
+            section_code_match.group(0) if section_code_match else None
         )
         for piece in _split_section(section, max_chars, overlap_chars):
             chunks.append(

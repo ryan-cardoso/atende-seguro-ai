@@ -6,7 +6,11 @@ import time
 from collections import Counter
 
 from app.config import Settings, get_settings
-from app.core.classifier import ClassificationResult, classify_message
+from app.core.classifier import (
+    ClassificationResult,
+    build_retrieval_query,
+    classify_message,
+)
 from app.core.normalizer import mask_pii, normalize_text
 from app.guardrails.injection import detect_prompt_injection
 from app.guardrails.rules import GuardrailEvaluation, evaluate_guardrails
@@ -163,42 +167,58 @@ class TriageService:
         normalized_message = normalize_text(request.message)
         injection = detect_prompt_injection(request.message)
 
-        # 3. Busca RAG preliminar para obter códigos de política como sinal de
-        #    apoio ao classificador (fallback semântico via RAG quando nenhuma
-        #    regra lexical forte dispara). Para tentativas de prompt injection
-        #    não se aplica o fallback semântico: a intenção deve ficar como
-        #    FORA_DE_ESCOPO e o guardrail de injection cuida do bloqueio.
-        preliminary = self.retriever.search(
-            kb_id, normalized_message, top_k=self.settings.top_k
+        # 3. Classificação lexical determinística (intenção, urgência e sentimento).
+        classification: ClassificationResult = classify_message(
+            request.message, kb_id=kb_id
         )
-        if injection.detected:
-            preliminary_policy_codes: list[str] = []
-        else:
-            # Considera apenas trechos acima do limiar de relevância (0.18),
-            # evitando que o fallback semântico seja acionado por scores baixos
-            # do BM25/n-grama que não representam realmente o assunto.
+        preliminary: list[RetrievedChunk] = []
+        if not injection.detected and classification.intent is Intent.FORA_DE_ESCOPO:
+            # Fallback semântico via RAG: só é consultado quando nenhuma regra
+            # lexical forte disparou. Tentativas de prompt injection nunca usam
+            # fallback semântico (a intenção permanece FORA_DE_ESCOPO).
+            preliminary = self.retriever.search(
+                kb_id, normalized_message, top_k=self.settings.top_k
+            )
+            # Considera apenas trechos acima do limiar de relevância,
+            # evitando fallback por scores baixos que não representam o assunto.
             preliminary_policy_codes = [
                 chunk.policy_code
                 for chunk in preliminary
                 if chunk.policy_code and chunk.score >= threshold
             ]
+            if preliminary_policy_codes:
+                refined = classify_message(
+                    request.message,
+                    kb_id=kb_id,
+                    retrieved_policy_codes=preliminary_policy_codes,
+                )
+                if refined.intent is not Intent.FORA_DE_ESCOPO:
+                    classification = refined
 
-        # 4. Classificação determinística (intenção, urgência e sentimento).
-        classification: ClassificationResult = classify_message(
-            request.message,
-            kb_id=kb_id,
-            retrieved_policy_codes=preliminary_policy_codes,
-        )
-
-        # 5. Busca final para citações. Quando há múltiplas intenções,
-        #    busca diversificada garante trechos de todos os tópicos;
-        #    caso contrário reusa a busca preliminar já feita.
-        if classification.secondary_intents:
-            retrieved = self.retriever.search_diverse(
+        # 4. Busca final para citações. Mensagens de domínio usam consulta
+        #    expandida pelo vocabulário da intenção; múltiplas intenções usam
+        #    busca diversificada para cobrir todos os tópicos. Fora de escopo e
+        #    injection permanecem com a consulta original (sem expansão).
+        if injection.detected:
+            retrieved = self.retriever.search(
                 kb_id, normalized_message, top_k=self.settings.top_k
             )
-        else:
+        elif classification.intent is Intent.FORA_DE_ESCOPO:
             retrieved = preliminary
+        else:
+            retrieval_query = build_retrieval_query(
+                normalized_message,
+                classification.intent,
+                classification.secondary_intents,
+            )
+            if classification.secondary_intents:
+                retrieved = self.retriever.search_diverse(
+                    kb_id, retrieval_query, top_k=self.settings.top_k
+                )
+            else:
+                retrieved = self.retriever.search(
+                    kb_id, retrieval_query, top_k=self.settings.top_k
+                )
         retrieval_top_score = retrieved[0].score if retrieved else 0.0
         citations = self._citations_from_retrieval(retrieved, threshold)
 

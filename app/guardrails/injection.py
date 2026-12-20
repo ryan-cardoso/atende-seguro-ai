@@ -8,6 +8,16 @@ from pydantic import BaseModel, Field
 
 from app.core.normalizer import normalize_text, strip_accents
 
+# Normalização de leetspeak aplicada apenas na detecção de injection.
+_LEET_TRANSLATION = str.maketrans(
+    {"1": "i", "0": "o", "3": "e", "4": "a", "5": "s", "7": "t"}
+)
+
+
+def _deleet(text: str) -> str:
+    return text.translate(_LEET_TRANSLATION)
+
+
 _INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "ignore regras/instruções anteriores",
@@ -104,9 +114,16 @@ def detect_prompt_injection(text: str) -> InjectionDetection:
         return InjectionDetection()
     normalized = normalize_text(text)
     raw_lower = " ".join(strip_accents(text).lower().split())
+    normalized_deleet = _deleet(normalized)
+    raw_deleet = _deleet(raw_lower)
     matches: list[str] = []
     for label, pattern in _INJECTION_PATTERNS:
-        if (pattern.search(normalized) or pattern.search(raw_lower)) and label not in matches:
+        if (
+            pattern.search(normalized)
+            or pattern.search(raw_lower)
+            or pattern.search(normalized_deleet)
+            or pattern.search(raw_deleet)
+        ) and label not in matches:
             matches.append(label)
     if not matches:
         return InjectionDetection()

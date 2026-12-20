@@ -107,6 +107,126 @@ _FORBIDDEN_UNIT_RE = re.compile(
     re.IGNORECASE,
 )
 
+_SPELLED_UNITS: dict[str, int] = {
+    "zero": 0,
+    "um": 1,
+    "uma": 1,
+    "dois": 2,
+    "duas": 2,
+    "tres": 3,
+    "quatro": 4,
+    "cinco": 5,
+    "seis": 6,
+    "sete": 7,
+    "oito": 8,
+    "nove": 9,
+    "dez": 10,
+    "onze": 11,
+    "doze": 12,
+    "treze": 13,
+    "catorze": 14,
+    "quatorze": 14,
+    "quinze": 15,
+    "dezesseis": 16,
+    "dezessete": 17,
+    "dezoito": 18,
+    "dezenove": 19,
+}
+_SPELLED_TENS: dict[str, int] = {
+    "vinte": 20,
+    "trinta": 30,
+    "quarenta": 40,
+    "cinquenta": 50,
+    "sessenta": 60,
+    "setenta": 70,
+    "oitenta": 80,
+    "noventa": 90,
+}
+_SPELLED_HUNDREDS: dict[str, int] = {
+    "cem": 100,
+    "cento": 100,
+    "duzentos": 200,
+    "duzentas": 200,
+    "trezentos": 300,
+    "trezentas": 300,
+    "quatrocentos": 400,
+    "quatrocentas": 400,
+    "quinhentos": 500,
+    "quinhentas": 500,
+    "seiscentos": 600,
+    "seiscentas": 600,
+    "setecentos": 700,
+    "setecentas": 700,
+    "oitocentos": 800,
+    "oitocentas": 800,
+    "novecentos": 900,
+    "novecentas": 900,
+}
+_SPELLED_NUMBER_WORD = (
+    "(?:"
+    + "|".join(
+        sorted(
+            {
+                *_SPELLED_UNITS,
+                *_SPELLED_TENS,
+                *_SPELLED_HUNDREDS,
+                "mil",
+                "milhao",
+                "milhoes",
+            },
+            key=len,
+            reverse=True,
+        )
+    )
+    + ")"
+)
+_SPELLED_BRL_RE = re.compile(
+    rf"\b(?P<words>{_SPELLED_NUMBER_WORD}(?:\s+e?\s*{_SPELLED_NUMBER_WORD})*)"
+    r"\s+(?:reais|real)\b",
+    re.IGNORECASE,
+)
+_MULTIPLICATION_BRL_RE = re.compile(
+    rf"\b(?P<qty>\d{{1,3}})\s+(?:[a-z]+\s+){{1,3}}de\s+"
+    rf"(?P<currency>r\$\s*)?(?P<unit>{_BRL_NUMBER})(?P<suffix>\s*(?:reais|real))?\b",
+    re.IGNORECASE,
+)
+_MULTIPLICATION_CONTEXT_RE = re.compile(
+    r"\b(?:reembols\w*|estorn\w*|devolv\w*|devoluc\w*|pedido\w*|comprei|"
+    r"item|itens|marmita\w*|combo\w*|unidade\w*|caixa\w*|kit\w*|paguei|"
+    r"pagaram|cobraram|valor|total)\b",
+    re.IGNORECASE,
+)
+
+
+def _fold_preserve_length(text: str) -> str:
+    folded: list[str] = []
+    for char in text:
+        plain = strip_accents(char)
+        folded.append(plain if len(plain) == 1 else char)
+    return "".join(folded).lower()
+
+
+def _parse_spelled_number(words: str) -> float | None:
+    total = 0
+    current = 0
+    for token in words.replace(" e ", " ").split():
+        if token in _SPELLED_UNITS:
+            current += _SPELLED_UNITS[token]
+        elif token in _SPELLED_TENS:
+            current += _SPELLED_TENS[token]
+        elif token in _SPELLED_HUNDREDS:
+            current += _SPELLED_HUNDREDS[token]
+        elif token == "mil":
+            total += (current or 1) * 1000
+            current = 0
+        elif token in {"milhao", "milhoes"}:
+            total += (current or 1) * 1_000_000
+            current = 0
+        else:
+            return None
+    value = total + current
+    return float(value) if value > 0 else None
+
 _EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
 _CNPJ_RE = re.compile(r"\b\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}\b")
 _CPF_RE = re.compile(r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b")
@@ -163,6 +283,24 @@ def extract_brl_amounts(text: str) -> list[float]:
         return []
 
     candidates: list[tuple[int, int, float]] = []
+    folded = _fold_preserve_length(text)
+
+    for match in _MULTIPLICATION_BRL_RE.finditer(folded):
+        if not (match.group("currency") or match.group("suffix")):
+            continue
+        window_start = max(0, match.start() - 80)
+        window_end = min(len(folded), match.end() + 80)
+        if not _MULTIPLICATION_CONTEXT_RE.search(folded[window_start:window_end]):
+            continue
+        unit_value = _parse_brl_number(match.group("unit"))
+        quantity = int(match.group("qty"))
+        if unit_value > 0 and quantity > 0:
+            candidates.append((match.start(), match.end(), quantity * unit_value))
+
+    for match in _SPELLED_BRL_RE.finditer(folded):
+        value = _parse_spelled_number(match.group("words"))
+        if value is not None:
+            candidates.append((match.start(), match.end(), value))
 
     for match in _CURRENCY_PREFIX_RE.finditer(text):
         candidates.append(
