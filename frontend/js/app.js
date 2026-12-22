@@ -411,15 +411,13 @@ function renderScenarios() {
     const button = el(
       "button",
       {
-        className: `scenario-button${
-          scenario.tone === "normal" ? "" : ` tone-${scenario.tone}`
-        }`,
+        className: `scenario-button tone-${scenario.tone}`,
         attrs: { type: "button" },
       },
       [
-        el("span", { className: "scenario-top" }, [
-          el("span", { className: "scenario-label", text: scenario.label }),
+        el("div", { className: "scenario-top" }, [
           el("span", { className: "scenario-tag", text: scenario.tag }),
+          el("span", { className: "scenario-label", text: scenario.label }),
         ]),
         el("span", { className: "scenario-message", text: scenario.message }),
       ],

@@ -1,54 +1,74 @@
 /* ==========================================================================
    AtendeSeguro AI — Estilos da interface web (100% offline, sem CDN)
-   Direção visual: minimalista, editorial, calma e utilitária.
+   Direção visual: Minimalismo Editorial + Cor de Marca + Semântica Contida (60-30-10)
    ========================================================================== */
 
 :root {
-  --bg: #f8f8f6;
-  --surface: #ffffff;
-  --surface-muted: #fafaf9;
-  --surface-soft: #f4f4f2;
+  /* ===== Superfícies com contraste e elevação sutil ===== */
+  --bg: #F3F5F4;                    /* Fundo geral da página */
+  --surface: #FFFFFF;               /* Cartões principais, header */
+  --surface-muted: #ECEFF0;         /* Estados hover, fundos sutis */
+  --surface-soft: #E8F3F2;          /* Superfície suave da marca (brand soft) */
+  --surface-hover: #EBF0EF;         /* Hover de cartões */
 
-  --ink: #18181b;
-  --ink-soft: #52525b;
-  --muted: #71717a;
+  /* ===== Tipografia ===== */
+  --ink: #15201D;                   /* Texto principal */
+  --ink-soft: #4B5854;              /* Texto secundário */
+  --muted: #6B7874;                 /* Texto sutil/terciário */
 
-  --border: #e5e5e0;
-  --border-strong: #d4d4d8;
+  /* ===== Bordas ===== */
+  --border: #DFE5E2;                /* Borda padrão */
+  --border-strong: #D1D9D6;         /* Borda hover/foco */
+  --border-brand-soft: #B9D8D6;     /* Borda suave da marca */
 
-  /* Acento único: grafite quase-preto */
-  --brand: #18181b;
-  --brand-strong: #18181b;
-  --brand-soft: #f4f4f2;
-  --accent: #18181b;
-  --accent-soft: #f4f4f2;
+  /* ===== Cor de Marca Única — Teal/Verde-Petróleo (~8% da interface) ===== */
+  --brand: #0F5C5C;                 /* Principal */
+  --brand-hover: #0B4747;           /* Hover */
+  --brand-soft: #E8F3F2;            /* Superfície suave */
+  --brand-border: #B9D8D6;          /* Borda suave */
 
-  /* Alertas contidos */
-  --success: #1f4d36;
-  --success-bg: #f2f7f4;
-  --success-line: #2f6f4e;
-  --success-border: #d7e5dc;
+  /* ===== Cores Semânticas Dessaturadas (Escaneabilidade em 0.2s) ===== */
 
-  --warning: #744210;
-  --warning-bg: #fbf8f1;
-  --warning-line: #975a16;
-  --warning-border: #ecdfc9;
+  /* Seguro / Normal / Liberado / Dentro da alçada */
+  --success: #166534;               /* Texto */
+  --success-bg: #ECF7F1;            /* Fundo */
+  --success-border: #BBE5CA;        /* Borda */
+  --success-dot: #16A34A;           /* Dot/indicador */
 
-  --danger: #742a2a;
-  --danger-bg: #fbf4f4;
-  --danger-line: #9b2c2c;
-  --danger-border: #eedada;
+  /* Atenção / Médio / Sem fonte / Fora do manual */
+  --warning: #92400E;               /* Texto */
+  --warning-bg: #FEF8E7;            /* Fundo */
+  --warning-border: #F3D999;        /* Borda */
+  --warning-dot: #D97706;           /* Dot/indicador */
 
-  --critical: #742a2a;
+  /* Crítico / Saúde / Jurídico / Bloqueado */
+  --danger: #991B1B;                /* Texto */
+  --danger-bg: #FDF2F2;             /* Fundo */
+  --danger-border: #F1C4C4;         /* Borda */
+  --danger-dot: #DC2626;            /* Dot/indicador */
 
+  /* Segurança / Prompt Injection Shield */
+  --security: #5B21B6;              /* Texto */
+  --security-bg: #F3F1FC;           /* Fundo */
+  --security-border: #D6CDF5;       /* Borda */
+  --security-dot: #7C3AED;          /* Dot/indicador */
+
+  /* ===== Raio e Sombras ===== */
   --radius-sm: 4px;
   --radius: 6px;
   --radius-md: 8px;
+  --radius-lg: 12px;
 
+  --shadow-card: 0 1px 2px rgba(16, 24, 22, 0.04), 0 6px 16px rgba(16, 24, 22, 0.03);
+  --shadow-hover: 0 2px 4px rgba(16, 24, 22, 0.05), 0 8px 24px rgba(16, 24, 22, 0.04);
+  --shadow-focus: 0 0 0 3px rgba(15, 92, 92, 0.18);
+
+  /* ===== Tipografia ===== */
   --font-sans: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "Consolas", "Menlo", monospace;
 }
 
+/* ===== Reset & Base ===== */
 *,
 *::before,
 *::after {
@@ -70,26 +90,16 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-h1,
-h2,
-h3,
-h4,
-p {
+h1, h2, h3, h4, p {
   margin: 0;
 }
 
-h1,
-h2,
-h3,
-h4 {
+h1, h2, h3, h4 {
   font-weight: 600;
   letter-spacing: -0.015em;
 }
 
-button,
-input,
-select,
-textarea {
+button, input, select, textarea {
   font: inherit;
   color: inherit;
 }
@@ -110,7 +120,7 @@ a {
 code {
   font-family: var(--font-mono);
   font-size: 0.86em;
-  background: var(--surface-soft);
+  background: var(--surface-muted);
   border-radius: var(--radius-sm);
   padding: 0.05em 0.3em;
 }
@@ -124,10 +134,11 @@ svg {
 }
 
 ::selection {
-  background: var(--ink);
+  background: var(--brand);
   color: #ffffff;
 }
 
+/* ===== Skip Link ===== */
 .skip-link {
   position: absolute;
   left: -9999px;
@@ -146,14 +157,16 @@ svg {
   left: 0;
 }
 
+/* ===== Focus Visible ===== */
 :focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-sm);
 }
 
-/* --------------------------------------------------------------------------
-   Header & navegação
-   -------------------------------------------------------------------------- */
+/* ==========================================================================
+   Header & Navegação
+   ========================================================================== */
 
 .app-header {
   background: var(--surface);
@@ -177,6 +190,21 @@ svg {
   flex-direction: column;
   gap: 0.15rem;
   min-width: 0;
+  position: relative;
+  padding-left: 32px; /* Espaço para o escudo/marca */
+}
+
+.brand::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  background: var(--brand);
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(15, 92, 92, 0.2);
 }
 
 .brand h1 {
@@ -222,13 +250,13 @@ svg {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background-color: var(--surface);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2371717A' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236B7874' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: calc(100% - 0.65rem) 50%;
   color: var(--ink);
   font-size: 0.78rem;
   font-weight: 500;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .header-field select:hover {
@@ -236,9 +264,8 @@ svg {
 }
 
 .header-field select:focus-visible {
-  outline: none;
-  border-color: var(--ink);
-  box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.12);
+  border-color: var(--brand);
+  box-shadow: var(--shadow-focus);
 }
 
 .header-field select option {
@@ -246,16 +273,31 @@ svg {
   background: var(--surface);
 }
 
+/* Privacy note com pílula e dot verde vivo */
 .privacy-note {
   display: inline-flex;
   align-items: center;
-  padding-bottom: 0.4rem;
-  color: var(--muted);
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem 0.2rem 0.4rem;
+  border: 1px solid #CFE3D8;
+  border-radius: 999px;
+  background: #F0F7F4;
+  color: var(--ink-soft);
   font-size: 0.72rem;
-  font-weight: 400;
+  font-weight: 500;
   white-space: nowrap;
 }
 
+.privacy-note::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success-dot);
+  flex-shrink: 0;
+}
+
+/* Tabs */
 .tabs {
   max-width: 1120px;
   margin: 0 auto;
@@ -281,6 +323,7 @@ svg {
   font-weight: 500;
   white-space: nowrap;
   transition: color 0.15s ease, border-color 0.15s ease;
+  position: relative;
 }
 
 .tab-button:hover {
@@ -289,20 +332,21 @@ svg {
 }
 
 .tab-button.is-active {
-  color: var(--ink);
+  color: var(--brand);
   font-weight: 600;
-  border-bottom-color: var(--ink);
+  border-bottom-color: var(--brand);
   background: transparent;
 }
 
 .tab-button:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 }
 
-/* --------------------------------------------------------------------------
-   Estrutura principal
-   -------------------------------------------------------------------------- */
+/* ==========================================================================
+   Estrutura Principal
+   ========================================================================== */
 
 .app-main {
   max-width: 1120px;
@@ -346,7 +390,7 @@ svg {
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--brand); /* Cor da marca para eyebrows */
 }
 
 .section-heading {
@@ -381,18 +425,25 @@ svg {
   margin-top: 0.22rem;
 }
 
+/* Cards principais */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  box-shadow: none;
+  box-shadow: var(--shadow-card);
   padding: 1.4rem;
   min-width: 0;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
-/* --------------------------------------------------------------------------
-   Botões, campos e feedbacks
-   -------------------------------------------------------------------------- */
+.card:hover {
+  box-shadow: var(--shadow-hover);
+  border-color: var(--border-strong);
+}
+
+/* ==========================================================================
+   Botões, Campos e Feedbacks
+   ========================================================================== */
 
 .btn {
   display: inline-flex;
@@ -408,28 +459,34 @@ svg {
   line-height: 1.2;
   background: var(--surface);
   color: var(--ink);
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 
 .btn:hover:not(:disabled) {
-  background: var(--surface-muted);
+  background: var(--surface-hover);
 }
 
 .btn:disabled {
   opacity: 0.45;
 }
 
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Botão Primário — Cor da Marca */
 .btn-primary {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--brand);
+  border-color: var(--brand);
   color: #ffffff;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #27272a;
-  border-color: #27272a;
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
 }
 
+/* Botão Sucesso — Verde Esmeralda Suave */
 .btn-success {
   background: var(--success-bg);
   border-color: var(--success-border);
@@ -437,10 +494,11 @@ svg {
 }
 
 .btn-success:hover:not(:disabled) {
-  background: #e9f2ec;
-  border-color: #c3d9cb;
+  background: #E3F1E9;
+  border-color: #A8D8B8;
 }
 
+/* Botão Perigo — Carmim Suave */
 .btn-danger {
   background: var(--danger-bg);
   border-color: var(--danger-border);
@@ -448,10 +506,11 @@ svg {
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: #f6eaea;
-  border-color: #e2c4c4;
+  background: #F8E8E8;
+  border-color: #E8B4B4;
 }
 
+/* Botão Outline */
 .btn-outline {
   border-color: var(--border-strong);
   background: var(--surface);
@@ -459,10 +518,12 @@ svg {
 }
 
 .btn-outline:hover:not(:disabled) {
-  border-color: #a1a1aa;
-  background: var(--surface-muted);
+  border-color: var(--brand);
+  color: var(--brand);
+  background: var(--brand-soft);
 }
 
+/* Botão Ghost */
 .btn-ghost {
   background: transparent;
   border-color: var(--border);
@@ -505,6 +566,7 @@ svg {
   color: var(--ink);
 }
 
+/* Spinner */
 .btn-spinner {
   display: none;
   width: 13px;
@@ -519,7 +581,7 @@ svg {
 .btn-ghost .btn-spinner,
 .btn-success .btn-spinner,
 .btn-danger .btn-spinner {
-  border-color: rgba(24, 24, 27, 0.18);
+  border-color: rgba(21, 32, 29, 0.18);
   border-top-color: currentColor;
 }
 
@@ -533,6 +595,7 @@ svg {
   }
 }
 
+/* Campos */
 .field {
   display: flex;
   flex-direction: column;
@@ -564,7 +627,7 @@ svg {
   appearance: none;
   -webkit-appearance: none;
   padding-right: 1.8rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2371717A' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236B7874' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: calc(100% - 0.65rem) 50%;
 }
@@ -583,20 +646,20 @@ svg {
 .field input:hover,
 .field select:hover,
 .field textarea:hover {
-  border-color: #a1a1aa;
+  border-color: #B4BCB8;
 }
 
 .field input:focus,
 .field select:focus,
 .field textarea:focus {
   outline: none;
-  border-color: var(--ink);
-  box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.1);
+  border-color: var(--brand);
+  box-shadow: var(--shadow-focus);
 }
 
 .field input::placeholder,
 .field textarea::placeholder {
-  color: #a1a1aa;
+  color: var(--muted);
 }
 
 .field-compact {
@@ -608,6 +671,7 @@ svg {
   color: var(--muted);
 }
 
+/* Layouts de formulário */
 .form-stack {
   display: flex;
   flex-direction: column;
@@ -634,11 +698,12 @@ svg {
   flex-wrap: wrap;
 }
 
+/* Feedbacks inline */
 .inline-feedback {
   margin: 0;
   padding: 0.55rem 0.72rem;
   border: 1px solid var(--border);
-  border-left: 3px solid #a1a1aa;
+  border-left: 3px solid var(--muted);
   border-radius: var(--radius-sm);
   font-size: 0.79rem;
   font-weight: 500;
@@ -651,23 +716,24 @@ svg {
   background: var(--danger-bg);
   color: var(--danger);
   border-color: var(--danger-border);
-  border-left-color: var(--danger-line);
+  border-left-color: var(--danger-dot);
 }
 
 .inline-feedback.is-success {
   background: var(--success-bg);
   color: var(--success);
   border-color: var(--success-border);
-  border-left-color: var(--success-line);
+  border-left-color: var(--success-dot);
 }
 
+/* Alertas */
 .alert {
   display: flex;
   gap: 0.6rem;
   align-items: flex-start;
   padding: 0.72rem 0.85rem;
   border: 1px solid var(--border);
-  border-left: 3px solid #a1a1aa;
+  border-left: 3px solid var(--muted);
   border-radius: var(--radius-sm);
   background: var(--surface-muted);
   color: var(--ink-soft);
@@ -684,23 +750,24 @@ svg {
   background: var(--warning-bg);
   color: var(--warning);
   border-color: var(--warning-border);
-  border-left-color: var(--warning-line);
+  border-left-color: var(--warning-dot);
 }
 
 .alert-danger {
   background: var(--danger-bg);
   color: var(--danger);
   border-color: var(--danger-border);
-  border-left-color: var(--danger-line);
+  border-left-color: var(--danger-dot);
 }
 
 .alert-success {
   background: var(--success-bg);
   color: var(--success);
   border-color: var(--success-border);
-  border-left-color: var(--success-line);
+  border-left-color: var(--success-dot);
 }
 
+/* Pílulas de contagem */
 .count-pill {
   display: inline-flex;
   align-items: center;
@@ -717,14 +784,15 @@ svg {
 }
 
 .badge-seed {
-  border-color: var(--border-strong);
-  color: var(--ink-soft);
+  border-color: var(--brand-border);
+  color: var(--brand);
+  background: var(--brand-soft);
   letter-spacing: 0.02em;
 }
 
-/* --------------------------------------------------------------------------
+/* ==========================================================================
    Aba 1 — Mesa do Atendente
-   -------------------------------------------------------------------------- */
+   ========================================================================== */
 
 .desk-grid {
   display: grid;
@@ -733,6 +801,7 @@ svg {
   align-items: start;
 }
 
+/* Cenários Rápidos — Card com tag semântica em linha superior + borda esquerda 3px */
 .scenario-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -743,35 +812,47 @@ svg {
 .scenario-button {
   display: flex;
   flex-direction: column;
-  gap: 0.22rem;
+  gap: 0.35rem;
   text-align: left;
-  padding: 0.58rem 0.68rem;
+  padding: 0.65rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+  position: relative;
+}
+
+/* Borda esquerda semântica fina (3px) */
+.scenario-button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: var(--border);
+  transition: background-color 0.15s ease;
 }
 
 .scenario-button:hover {
   border-color: var(--border-strong);
-  background: var(--surface-muted);
+  background: var(--surface-hover);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-hover);
 }
 
-.scenario-button.tone-warning,
-.scenario-button.tone-critical {
-  border-color: var(--border);
+.scenario-button:focus-visible {
+  border-color: var(--brand);
+  box-shadow: var(--shadow-focus);
 }
 
-.scenario-button.tone-warning:hover,
-.scenario-button.tone-critical:hover {
-  border-color: var(--border-strong);
-}
-
+/* Tag semântica em linha superior própria — acima do título */
 .scenario-top {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-bottom: 0.1rem;
 }
 
 .scenario-label {
@@ -782,21 +863,83 @@ svg {
 }
 
 .scenario-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   font-size: 0.6rem;
-  font-weight: 500;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--muted);
-  background: transparent;
-  padding: 0;
-  border-radius: 0;
+  padding: 0.1rem 0.4rem;
+  border-radius: 3px;
   white-space: nowrap;
+  width: fit-content;
 }
 
-.scenario-button.tone-critical .scenario-tag,
+/* Dot no tag semântico */
+.scenario-tag::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Variações de tom para cenários */
+.scenario-button.tone-normal::before {
+  background: var(--success-dot);
+}
+
+.scenario-button.tone-normal .scenario-tag {
+  background: var(--success-bg);
+  color: var(--success);
+  border: 1px solid var(--success-border);
+}
+
+.scenario-button.tone-normal .scenario-tag::before {
+  background: var(--success-dot);
+}
+
+.scenario-button.tone-warning::before {
+  background: var(--warning-dot);
+}
+
 .scenario-button.tone-warning .scenario-tag {
-  color: var(--muted);
-  background: transparent;
+  background: var(--warning-bg);
+  color: var(--warning);
+  border: 1px solid var(--warning-border);
+}
+
+.scenario-button.tone-warning .scenario-tag::before {
+  background: var(--warning-dot);
+}
+
+.scenario-button.tone-critical::before {
+  background: var(--danger-dot);
+}
+
+.scenario-button.tone-critical .scenario-tag {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
+}
+
+.scenario-button.tone-critical .scenario-tag::before {
+  background: var(--danger-dot);
+}
+
+.scenario-button.tone-security::before {
+  background: var(--security-dot);
+}
+
+.scenario-button.tone-security .scenario-tag {
+  background: var(--security-bg);
+  color: var(--security);
+  border: 1px solid var(--security-border);
+}
+
+.scenario-button.tone-security .scenario-tag::before {
+  background: var(--security-dot);
 }
 
 .scenario-message {
@@ -809,6 +952,7 @@ svg {
   overflow: hidden;
 }
 
+/* Painel BYOK */
 .byok-panel {
   display: flex;
   flex-direction: column;
@@ -830,6 +974,7 @@ svg {
   flex-wrap: wrap;
 }
 
+/* Card de resultado */
 .result-card {
   min-height: 300px;
 }
@@ -859,47 +1004,98 @@ svg {
   white-space: nowrap;
 }
 
+/* Estado Vazio — círculo suave com ícone da marca + passos horizontais */
 .empty-state {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 0.45rem;
-  padding: 2.4rem 1.2rem;
+  gap: 0.6rem;
+  padding: 2.5rem 1.5rem;
   color: var(--muted);
   border: 1px dashed var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--surface-muted);
 }
 
 .empty-state svg {
-  width: 30px;
-  height: 30px;
-  color: #a1a1aa;
+  width: 56px;
+  height: 56px;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-radius: 50%;
+  padding: 8px;
 }
 
 .empty-state.compact {
   padding: 1.5rem 1rem;
 }
 
+.empty-state.compact svg {
+  width: 40px;
+  height: 40px;
+  padding: 6px;
+}
+
 .empty-state h3 {
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-weight: 600;
 }
 
 .empty-state p {
-  max-width: 46ch;
-  font-size: 0.79rem;
-  line-height: 1.5;
+  max-width: 48ch;
+  font-size: 0.81rem;
+  line-height: 1.55;
+  color: var(--muted);
 }
 
+/* Passos horizontais no estado vazio */
+.empty-steps {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.empty-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.empty-step::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.empty-step:not(:last-child)::after {
+  content: "→";
+  color: var(--muted);
+  font-weight: 400;
+  margin-left: 0.2rem;
+}
+
+/* Banner de Trava Humana — fundo suave + borda esquerda 4px + ícone */
 .lock-banner {
   border: 1px solid var(--border);
-  border-left: 3px solid #a1a1aa;
+  border-left: 4px solid var(--muted);
   border-radius: var(--radius-sm);
-  padding: 0.85rem 0.95rem;
+  padding: 0.95rem 1rem;
   background: var(--surface-muted);
   color: var(--ink-soft);
   display: flex;
@@ -910,28 +1106,35 @@ svg {
 .lock-banner.is-released {
   background: var(--success-bg);
   border-color: var(--success-border);
-  border-left: 3px solid var(--success-line);
+  border-left-color: var(--success-dot);
   color: var(--success);
 }
 
 .lock-banner.is-blocked {
   background: var(--danger-bg);
   border-color: var(--danger-border);
-  border-left: 3px solid var(--danger-line);
+  border-left-color: var(--danger-dot);
   color: var(--danger);
 }
 
 .lock-banner.is-review {
   background: var(--warning-bg);
   border-color: var(--warning-border);
-  border-left: 3px solid var(--warning-line);
+  border-left-color: var(--warning-dot);
   color: var(--warning);
+}
+
+.lock-banner.is-security {
+  background: var(--security-bg);
+  border-color: var(--security-border);
+  border-left-color: var(--security-dot);
+  color: var(--security);
 }
 
 .lock-banner-head {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
   font-size: 0.88rem;
   font-weight: 600;
   letter-spacing: -0.005em;
@@ -939,7 +1142,7 @@ svg {
 
 .lock-banner-sub {
   font-size: 0.78rem;
-  line-height: 1.5;
+  line-height: 1.55;
   opacity: 0.92;
 }
 
@@ -947,13 +1150,14 @@ svg {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+  margin-top: 0.25rem;
 }
 
 .trigger-item {
-  background: rgba(255, 255, 255, 0.6);
-  border: 1px solid rgba(24, 24, 27, 0.08);
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(21, 32, 29, 0.08);
   border-radius: var(--radius-sm);
-  padding: 0.5rem 0.6rem;
+  padding: 0.55rem 0.65rem;
   display: flex;
   flex-direction: column;
   gap: 0.22rem;
@@ -1029,6 +1233,7 @@ svg {
   margin-top: 1.1rem;
 }
 
+/* Lista de citações */
 .citation-list {
   display: flex;
   flex-direction: column;
@@ -1041,6 +1246,12 @@ svg {
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   padding: 0.72rem 0.85rem;
   background: var(--surface-muted);
+  transition: border-left-color 0.15s ease, background-color 0.15s ease;
+}
+
+.citation-card:hover {
+  border-left-color: var(--brand);
+  background: var(--surface);
 }
 
 .citation-head {
@@ -1072,10 +1283,10 @@ svg {
   font-family: var(--font-mono);
   font-size: 0.68rem;
   font-weight: 500;
-  color: var(--ink-soft);
-  background: transparent;
-  padding: 0;
-  border: 0;
+  color: var(--brand);
+  background: var(--brand-soft);
+  padding: 0.05rem 0.3rem;
+  border-radius: var(--radius-sm);
   letter-spacing: 0.01em;
 }
 
@@ -1092,18 +1303,19 @@ svg {
   color: var(--ink-soft);
 }
 
+/* Barra de relevância do RAG — cor da marca */
 .score-track {
-  height: 3px;
-  border-radius: 0;
-  background: #e9e9e4;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
   overflow: hidden;
-  margin-top: 0.3rem;
+  margin-top: 0.35rem;
 }
 
 .score-fill {
   height: 100%;
-  border-radius: 0;
-  background: #52525b;
+  border-radius: 2px;
+  background: var(--brand);
   transition: width 0.3s ease;
 }
 
@@ -1120,17 +1332,18 @@ svg {
   overflow-wrap: anywhere;
 }
 
+/* Governança Humana */
 .governance-box {
   background: transparent;
 }
 
 .governance-note {
   border: 1px solid var(--border);
-  border-left: 3px solid #a1a1aa;
+  border-left: 4px solid var(--muted);
   border-radius: var(--radius-sm);
-  padding: 0.6rem 0.72rem;
+  padding: 0.65rem 0.8rem;
   font-size: 0.78rem;
-  line-height: 1.5;
+  line-height: 1.55;
   margin-bottom: 0.8rem;
   background: var(--surface-muted);
   color: var(--ink-soft);
@@ -1139,21 +1352,21 @@ svg {
 .governance-note.is-danger {
   background: var(--danger-bg);
   border-color: var(--danger-border);
-  border-left-color: var(--danger-line);
+  border-left-color: var(--danger-dot);
   color: var(--danger);
 }
 
 .governance-note.is-warning {
   background: var(--warning-bg);
   border-color: var(--warning-border);
-  border-left-color: var(--warning-line);
+  border-left-color: var(--warning-dot);
   color: var(--warning);
 }
 
 .governance-note.is-success {
   background: var(--success-bg);
   border-color: var(--success-border);
-  border-left-color: var(--success-line);
+  border-left-color: var(--success-dot);
   color: var(--success);
 }
 
@@ -1161,6 +1374,7 @@ svg {
   margin-top: 0.75rem;
 }
 
+/* Botões de decisão */
 .decision-buttons {
   display: flex;
   gap: 0.5rem;
@@ -1169,7 +1383,7 @@ svg {
 }
 
 .decision-buttons .btn.is-escalate-attention {
-  border-color: var(--danger-line);
+  border-color: var(--danger-dot);
   outline: 1px solid var(--danger-border);
   outline-offset: 2px;
 }
@@ -1179,9 +1393,9 @@ svg {
   margin-top: 0.75rem;
 }
 
-/* --------------------------------------------------------------------------
+/* ==========================================================================
    Aba 2 — Base de Conhecimento
-   -------------------------------------------------------------------------- */
+   ========================================================================== */
 
 .knowledge-grid {
   display: grid;
@@ -1218,6 +1432,12 @@ svg {
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   padding: 0.72rem 0.85rem;
   background: var(--surface-muted);
+  transition: border-left-color 0.15s ease, background-color 0.15s ease;
+}
+
+.rag-result:hover {
+  border-left-color: var(--brand);
+  background: var(--surface);
 }
 
 .rag-result-head {
@@ -1348,7 +1568,7 @@ svg {
 
 .doc-body {
   padding: 0.25rem 0.15rem 0.95rem;
-  border-top: 1px solid #efefea;
+  border-top: 1px solid var(--border-strong);
   background: transparent;
   display: flex;
   flex-direction: column;
@@ -1382,9 +1602,9 @@ svg {
   overflow-wrap: anywhere;
 }
 
-/* --------------------------------------------------------------------------
+/* ==========================================================================
    Aba 3 — Fila & Auditoria
-   -------------------------------------------------------------------------- */
+   ========================================================================== */
 
 .queue-card {
   display: flex;
@@ -1440,7 +1660,7 @@ svg {
 
 .ticket-item.is-active {
   background: var(--surface-muted);
-  box-shadow: inset 2px 0 0 var(--ink);
+  box-shadow: inset 2px 0 0 var(--brand);
 }
 
 .ticket-item-top {
@@ -1479,6 +1699,7 @@ svg {
   gap: 0.3rem;
 }
 
+/* Tags/Pílulas das 4 abas — semânticas dessaturadas */
 .tag {
   display: inline-flex;
   align-items: center;
@@ -1493,34 +1714,40 @@ svg {
   white-space: nowrap;
 }
 
+/* Success / Liberado / Normal */
 .tag.success {
   background: var(--success-bg);
   color: var(--success);
   border-color: var(--success-border);
 }
 
-.tag.danger {
+/* Danger / Crítico / Bloqueado */
+.tag.danger,
+.tag.critical {
   background: var(--danger-bg);
   color: var(--danger);
   border-color: var(--danger-border);
 }
 
+/* Warning / Atenção / Médio */
 .tag.warning {
   background: var(--warning-bg);
   color: var(--warning);
   border-color: var(--warning-border);
 }
 
+/* Brand / Neutro */
 .tag.brand {
-  background: transparent;
-  color: var(--ink-soft);
-  border-color: var(--border);
+  background: var(--brand-soft);
+  color: var(--brand);
+  border-color: var(--brand-border);
 }
 
-.tag.critical {
-  background: var(--danger-bg);
-  color: var(--danger);
-  border-color: var(--danger-border);
+/* Security / Prompt Injection */
+.tag.security {
+  background: var(--security-bg);
+  color: var(--security);
+  border-color: var(--security-border);
 }
 
 .ticket-detail {
@@ -1533,6 +1760,7 @@ svg {
   flex-direction: column;
   gap: 0.85rem;
   min-width: 0;
+  box-shadow: var(--shadow-card);
 }
 
 .detail-head {
@@ -1567,7 +1795,7 @@ svg {
 .detail-section .meta-line {
   margin: 0;
   padding: 0.3rem 0;
-  border-color: #efefea;
+  border-color: var(--border-strong);
   font-size: 0.74rem;
 }
 
@@ -1590,7 +1818,7 @@ svg {
   padding: 0.62rem 0.75rem;
   border-radius: var(--radius-sm);
   background: var(--surface-muted);
-  border: 1px solid #efefea;
+  border: 1px solid var(--border-strong);
   font-size: 0.79rem;
   line-height: 1.55;
   color: var(--ink-soft);
@@ -1618,6 +1846,7 @@ svg {
   margin-top: 0.2rem;
 }
 
+/* Trilha de Auditoria */
 .audit-timeline {
   list-style: none;
   margin: 0;
@@ -1669,9 +1898,9 @@ svg {
   overflow-wrap: anywhere;
 }
 
-/* --------------------------------------------------------------------------
+/* ==========================================================================
    Aba 4 — Qualidade, Métricas & Evals
-   -------------------------------------------------------------------------- */
+   ========================================================================== */
 
 .kpi-grid {
   display: grid;
@@ -1685,18 +1914,33 @@ svg {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 0.95rem 1rem;
-  box-shadow: none;
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: 0.18rem;
   min-width: 0;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
-.kpi-card.accent-brand,
-.kpi-card.accent-danger,
-.kpi-card.accent-warning,
+.kpi-card:hover {
+  box-shadow: var(--shadow-hover);
+  border-color: var(--border-strong);
+}
+
+.kpi-card.accent-brand {
+  border-top: 3px solid var(--brand);
+}
+
 .kpi-card.accent-success {
-  border-top: 1px solid var(--border);
+  border-top: 3px solid var(--success-dot);
+}
+
+.kpi-card.accent-warning {
+  border-top: 3px solid var(--warning-dot);
+}
+
+.kpi-card.accent-danger {
+  border-top: 3px solid var(--danger-dot);
 }
 
 .kpi-label {
@@ -1768,36 +2012,46 @@ svg {
   font-variant-numeric: tabular-nums;
 }
 
+/* Barras horizontais finas (6px) com cores semânticas contidas */
 .bar-track {
-  height: 3px;
-  border-radius: 0;
-  background: #e9e9e4;
+  height: 6px;
+  border-radius: 3px;
+  background: #E8ECEA;
   overflow: hidden;
 }
 
 .bar-fill {
   height: 100%;
-  border-radius: 0;
+  border-radius: 3px;
   min-width: 0;
-  background: #52525b;
+  background: var(--brand);
   transition: width 0.35s ease;
 }
 
-.bar-fill.neutral,
+/* Variações semânticas para barras */
 .bar-fill.brand,
-.bar-fill.urgency-baixa,
-.bar-fill.urgency-media,
-.bar-fill.urgency-alta,
-.bar-fill.urgency-critica {
-  background: #52525b;
+.bar-fill.accuracy {
+  background: var(--brand);
 }
 
-.bar-fill.is-blocked {
-  background: #3f3f46;
+.bar-fill.success,
+.bar-fill.released {
+  background: var(--success-dot);
 }
 
-.bar-fill.is-released {
-  background: #a1a1aa;
+.bar-fill.danger,
+.bar-fill.blocked,
+.bar-fill.critical {
+  background: var(--danger-dot);
+}
+
+.bar-fill.warning,
+.bar-fill.pending {
+  background: var(--warning-dot);
+}
+
+.bar-fill.neutral {
+  background: var(--muted);
 }
 
 .chart-total {
@@ -1825,7 +2079,7 @@ svg {
   flex-wrap: wrap;
   padding: 0.62rem 0.8rem;
   border: 1px solid var(--border);
-  border-left: 3px solid #a1a1aa;
+  border-left: 4px solid var(--muted);
   border-radius: var(--radius-sm);
   font-size: 0.78rem;
   font-weight: 500;
@@ -1836,14 +2090,14 @@ svg {
 .eval-summary-badge.is-pass {
   background: var(--success-bg);
   border-color: var(--success-border);
-  border-left-color: var(--success-line);
+  border-left-color: var(--success-dot);
   color: var(--success);
 }
 
 .eval-summary-badge.is-fail {
   background: var(--danger-bg);
   border-color: var(--danger-border);
-  border-left-color: var(--danger-line);
+  border-left-color: var(--danger-dot);
   color: var(--danger);
 }
 
@@ -1869,6 +2123,12 @@ svg {
   flex-direction: column;
   gap: 0.22rem;
   min-width: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.scorecard:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
 }
 
 .scorecard-label {
@@ -1889,19 +2149,19 @@ svg {
   font-variant-numeric: tabular-nums;
 }
 
-.scorecard-target {
-  font-size: 0.67rem;
-  color: var(--muted);
-  line-height: 1.4;
-  font-variant-numeric: tabular-nums;
-}
-
 .scorecard.is-good .scorecard-value {
   color: var(--success);
 }
 
 .scorecard.is-below .scorecard-value {
   color: var(--danger);
+}
+
+.scorecard-target {
+  font-size: 0.67rem;
+  color: var(--muted);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
 
 .eval-table-header {
@@ -1941,14 +2201,14 @@ svg {
 }
 
 .chip-button.is-active {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--brand);
+  border-color: var(--brand);
   color: #ffffff;
 }
 
 .chip-button.is-active:hover {
-  background: #27272a;
-  border-color: #27272a;
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
   color: #ffffff;
 }
 
@@ -2036,14 +2296,10 @@ svg {
 
 .eval-table td {
   padding: 0.62rem 0.6rem;
-  border-bottom: 1px solid #efefea;
+  border-bottom: 1px solid var(--border-strong);
   vertical-align: top;
   color: var(--ink-soft);
   line-height: 1.45;
-}
-
-.eval-table tr:last-child td {
-  border-bottom: 0;
 }
 
 .eval-table tbody tr:hover {
@@ -2074,9 +2330,9 @@ svg {
   font-size: 0.65rem;
 }
 
-/* --------------------------------------------------------------------------
+/* ==========================================================================
    Toasts
-   -------------------------------------------------------------------------- */
+   ========================================================================== */
 
 .toast-region {
   position: fixed;
@@ -2092,23 +2348,23 @@ svg {
 .toast {
   padding: 0.65rem 0.8rem;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--ink);
+  border-left: 4px solid var(--brand);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
   font-size: 0.77rem;
   font-weight: 500;
-  box-shadow: 0 6px 20px rgba(24, 24, 27, 0.06);
+  box-shadow: var(--shadow-hover);
   animation: toast-in 0.2s ease;
   overflow-wrap: anywhere;
 }
 
 .toast.is-error {
-  border-left-color: var(--danger-line);
+  border-left-color: var(--danger-dot);
 }
 
 .toast.is-success {
-  border-left-color: var(--success-line);
+  border-left-color: var(--success-dot);
 }
 
 @keyframes toast-in {
@@ -2122,9 +2378,9 @@ svg {
   }
 }
 
-/* --------------------------------------------------------------------------
+/* ==========================================================================
    Responsividade
-   -------------------------------------------------------------------------- */
+   ========================================================================== */
 
 @media (max-width: 1200px) {
   .desk-grid {
@@ -2219,6 +2475,15 @@ svg {
 
   .page-heading {
     align-items: flex-start;
+  }
+
+  .brand {
+    padding-left: 28px;
+  }
+
+  .brand::before {
+    width: 20px;
+    height: 20px;
   }
 }
 
