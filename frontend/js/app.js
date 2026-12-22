@@ -161,7 +161,7 @@ function formatAuditDetails(details) {
       }
       return `${key}: ${String(value)}`;
     })
-    .join(" • ");
+    .join(" · ");
 }
 
 function severityTagClass(severity) {
@@ -188,6 +188,23 @@ function urgencyTagClass(urgency) {
   if (urgency === "ALTA") return "tag danger";
   if (urgency === "MEDIA") return "tag warning";
   return "tag brand";
+}
+
+function renderMetaLine(container, items) {
+  clear(container);
+  items.forEach((item, index) => {
+    if (index > 0) {
+      container.append(
+        el("span", { className: "meta-sep", text: "·", attrs: { "aria-hidden": "true" } }),
+      );
+    }
+    const children = [];
+    if (item.label) {
+      children.push(el("span", { className: "meta-label", text: `${item.label}:` }));
+    }
+    children.push(el("span", { className: "meta-value", text: item.value }));
+    container.append(el("span", { className: "meta-item" }, children));
+  });
 }
 
 function buildTriggersList(triggers) {
@@ -644,10 +661,7 @@ function renderLockBanner(result) {
 
   banner.className = `lock-banner ${variant}`;
   banner.append(
-    el("div", { className: "lock-banner-head" }, [
-      el("span", { text: status === "BLOQUEADA_ESCALONAMENTO_HUMANO" ? "⛔" : "🛡️" }),
-      el("span", { text: title }),
-    ]),
+    el("div", { className: "lock-banner-head" }, [el("span", { text: title })]),
     el("div", { className: "lock-banner-sub", text: subtitle }),
   );
 
@@ -666,64 +680,25 @@ function renderLockBanner(result) {
 
 function renderClassificationBadges(result) {
   const container = $("classification-badges");
-  clear(container);
-
-  const urgencyTone =
-    result.urgency === "CRITICA" || result.urgency === "ALTA" ? "tone-danger" : "tone-brand";
-  const badges = [
-    {
-      label: "Intenção",
-      value: translate(LABELS.intent, result.intent),
-      tone: result.intent === "FORA_DE_ESCOPO" ? "tone-warning" : "tone-brand",
-    },
-    {
-      label: "Urgência",
-      value: translate(LABELS.urgency, result.urgency),
-      tone: urgencyTone,
-    },
-    {
-      label: "Sentimento",
-      value: translate(LABELS.sentiment, result.sentiment),
-      tone:
-        result.sentiment === "CRITICO" || result.sentiment === "FRUSTRADO"
-          ? "tone-warning"
-          : "tone-success",
-    },
-    {
-      label: "Confiança",
-      value: formatPercent(result.confidence_score),
-      tone: "tone-success",
-    },
+  container.className = "meta-line";
+  renderMetaLine(container, [
+    { label: "Intenção", value: translate(LABELS.intent, result.intent) },
+    { label: "Urgência", value: translate(LABELS.urgency, result.urgency) },
+    { label: "Sentimento", value: translate(LABELS.sentiment, result.sentiment) },
+    { label: "Confiança", value: formatPercent(result.confidence_score) },
     {
       label: "Top Score RAG",
       value: Number(result.retrieval_top_score || 0).toFixed(3),
-      tone: result.retrieval_top_score > 0 ? "tone-brand" : "tone-warning",
     },
     {
-      label: "Motor usado",
+      label: "Motor",
       value:
         result.synthesizer_used === "deterministic"
           ? "Demo Determinístico"
           : result.synthesizer_used,
-      tone: "tone-brand",
     },
-    {
-      label: "Latência",
-      value: `${result.latency_ms ?? 0} ms`,
-    },
-  ];
-
-  for (const badge of badges) {
-    container.append(
-      el("div", { className: "badge-card" }, [
-        el("span", { className: "badge-card-label", text: badge.label }),
-        el("span", {
-          className: `badge-card-value${badge.tone ? ` ${badge.tone}` : ""}`,
-          text: badge.value,
-        }),
-      ]),
-    );
-  }
+    { value: `${result.latency_ms ?? 0} ms` },
+  ]);
 }
 
 function renderCitations(citations) {
@@ -753,7 +728,7 @@ function renderCitations(citations) {
       meta.append(el("span", { text: citation.section_title }));
     }
     if (citation.filename) {
-      meta.append(el("span", { text: `• ${citation.filename}` }));
+      meta.append(el("span", { text: `· ${citation.filename}` }));
     }
 
     const scoreFill = el("div", { className: "score-fill" });
@@ -935,7 +910,7 @@ async function submitDeskDecision(decision) {
     updateDeskGovernance();
     setFeedback(
       feedback,
-      `Decisão registrada: ${translate(LABELS.decision, response.ticket.human_decision)} • auditoria ${response.audit_log.action}.`,
+      `Decisão registrada: ${translate(LABELS.decision, response.ticket.human_decision)} · auditoria ${response.audit_log.action}.`,
       "success",
     );
     showToast("Decisão humana registrada na auditoria.", "success");
@@ -960,9 +935,9 @@ function renderKnowledgeSummary() {
     summary.textContent = "Selecione uma base de conhecimento para consultar o RAG.";
     return;
   }
-  summary.textContent = `${base.description || "Base operacional"} • Alçada de estorno: R$ ${Number(
+  summary.textContent = `${base.description || "Base operacional"} · Alçada de estorno: R$ ${Number(
     base.refund_limit_brl,
-  ).toFixed(2)} • ${base.document_count} documento(s) • ${base.chunk_count} chunk(s) indexado(s).`;
+  ).toFixed(2)} · ${base.document_count} documento(s) · ${base.chunk_count} chunk(s) indexado(s).`;
 }
 
 async function handleRagSearch(event) {
@@ -1020,8 +995,8 @@ function renderRagResults(results) {
       meta.append(el("span", { className: "policy-code", text: item.policy_code }));
     }
     if (item.section_title) meta.append(el("span", { text: item.section_title }));
-    meta.append(el("span", { text: `• ${item.method || "lexical"}` }));
-    meta.append(el("span", { text: `• chunk #${item.chunk_index}` }));
+    meta.append(el("span", { text: `· ${item.method || "lexical"}` }));
+    meta.append(el("span", { text: `· chunk #${item.chunk_index}` }));
 
     container.append(
       el("article", { className: "rag-result" }, [
@@ -1154,14 +1129,20 @@ function renderDocuments(docs) {
     });
     removeBtn.addEventListener("click", () => handleDeleteDocument(kbId, doc));
 
+    const isSeedDoc = String(doc.id || "").startsWith("doc_seed_");
+    const docTitle = el("div", { className: "doc-title" }, [
+      el("span", { text: doc.title }),
+      ...(isSeedDoc ? [el("span", { className: "doc-tag", text: "Oficial" })] : []),
+    ]);
+
     wrapper.append(
       el("div", { className: "doc-header" }, [
         el("div", { className: "doc-main" }, [
-          el("div", { className: "doc-title", text: doc.title }),
+          docTitle,
           el("div", { className: "doc-meta" }, [
             el("span", { text: doc.filename }),
-            el("span", { text: `• ${doc.chunk_count} chunk(s)` }),
-            el("span", { text: `• ${formatDate(doc.created_at)}` }),
+            el("span", { text: `· ${doc.chunk_count} chunk(s)` }),
+            el("span", { text: `· ${formatDate(doc.created_at)}` }),
           ]),
         ]),
         el("div", { className: "doc-actions" }, [toggleBtn, removeBtn]),
@@ -1409,10 +1390,10 @@ function renderTicketDetail(ticket) {
   container.append(
     el("div", { className: "detail-head" }, [
       el("div", {}, [
-        el("h3", { text: `${ticket.customer_name} • ${ticket.channel}` }),
+        el("h3", { text: `${ticket.customer_name} · ${ticket.channel}` }),
         el("div", {
           className: "cell-muted",
-          text: `${ticket.id} • criado em ${formatDate(ticket.created_at)}`,
+          text: `${ticket.id} · criado em ${formatDate(ticket.created_at)}`,
         }),
       ]),
       el("div", { className: "ticket-tags" }, [
@@ -1438,25 +1419,20 @@ function renderTicketDetail(ticket) {
   const classificationSection = el("section", { className: "detail-section" }, [
     el("h4", { text: "Classificação e regras acionadas" }),
   ]);
-  const badges = el("div", { className: "badge-grid" });
-  const info = [
-    ["Intenção", translate(LABELS.intent, ticket.intent)],
-    ["Urgência", translate(LABELS.urgency, ticket.urgency)],
-    ["Sentimento", translate(LABELS.sentiment, ticket.sentiment)],
-    ["Confiança", formatPercent(ticket.confidence_score)],
-    ["Top Score RAG", Number(ticket.retrieval_top_score || 0).toFixed(3)],
-    ["Motor usado", ticket.synthesizer_used],
-    ["Latência", `${ticket.latency_ms ?? 0} ms`],
-  ];
-  for (const [label, value] of info) {
-    badges.append(
-      el("div", { className: "badge-card" }, [
-        el("span", { className: "badge-card-label", text: label }),
-        el("span", { className: "badge-card-value", text: value }),
-      ]),
-    );
-  }
-  classificationSection.append(badges);
+  const metaLine = el("div", { className: "meta-line" });
+  renderMetaLine(metaLine, [
+    { label: "Intenção", value: translate(LABELS.intent, ticket.intent) },
+    { label: "Urgência", value: translate(LABELS.urgency, ticket.urgency) },
+    { label: "Sentimento", value: translate(LABELS.sentiment, ticket.sentiment) },
+    { label: "Confiança", value: formatPercent(ticket.confidence_score) },
+    {
+      label: "Top Score RAG",
+      value: Number(ticket.retrieval_top_score || 0).toFixed(3),
+    },
+    { label: "Motor", value: ticket.synthesizer_used },
+    { value: `${ticket.latency_ms ?? 0} ms` },
+  ]);
+  classificationSection.append(metaLine);
   if (ticket.guardrail_triggers && ticket.guardrail_triggers.length) {
     classificationSection.append(buildTriggersList(ticket.guardrail_triggers));
   } else {
@@ -1699,12 +1675,12 @@ function renderMetrics(data) {
   renderKpis(data);
   renderDistributionChart($("intent-chart"), data.intent_distribution || [], {
     labelMap: LABELS.intent,
-    barClass: "brand",
+    barClass: "neutral",
     total: Number(data.total_tickets || 0),
   });
   renderDistributionChart($("urgency-chart"), data.urgency_distribution || [], {
     labelMap: LABELS.urgency,
-    barClass: (item) => `urgency-${String(item.urgency).toLowerCase()}`,
+    barClass: "neutral",
     total: Number(data.total_tickets || 0),
   });
   renderBlockChart(data);
@@ -1806,7 +1782,7 @@ function renderDistributionChart(container, items, options) {
             text: translate(options.labelMap, item.intent ?? item.urgency),
             attrs: { title: translate(options.labelMap, item.intent ?? item.urgency) },
           }),
-          el("span", { className: "chart-row-value", text: `${count} • ${share}` }),
+          el("span", { className: "chart-row-value", text: `${count} · ${share}` }),
         ]),
         el("div", { className: "bar-track" }, [fill]),
       ]),
@@ -1820,39 +1796,43 @@ function renderBlockChart(data) {
   const total = Number(data.total_tickets || 0);
   const blocked = Number(data.blocked_count || 0);
   const released = Number(data.released_count || 0);
-  const blockedPct = total > 0 ? (blocked / total) * 100 : 0;
+  const rows = [
+    {
+      label: "Bloqueados",
+      count: blocked,
+      pct: total > 0 ? clampPercent((blocked / total) * 100) : 0,
+      barClass: "is-blocked",
+    },
+    {
+      label: "Liberados",
+      count: released,
+      pct: total > 0 ? clampPercent((released / total) * 100) : 0,
+      barClass: "is-released",
+    },
+  ];
 
-  const donut = el("div", { className: "donut", attrs: { role: "img" } });
-  donut.setAttribute(
-    "aria-label",
-    `Total de ${total} tickets: ${blocked} bloqueados (${Math.round(blockedPct)}%) e ${released} liberados.`,
-  );
-  donut.style.setProperty("--blocked-pct", blockedPct.toFixed(2));
-  donut.append(
-    el("div", { className: "donut-hole" }, [
-      el("span", { className: "donut-total", text: String(total) }),
-      el("span", { className: "donut-caption", text: "tickets" }),
-    ]),
-  );
+  for (const row of rows) {
+    const fill = el("div", { className: `bar-fill ${row.barClass}` });
+    fill.style.width = `${row.pct}%`;
+    container.append(
+      el("div", { className: "chart-row" }, [
+        el("div", { className: "chart-row-head" }, [
+          el("span", { className: "chart-row-label", text: row.label }),
+          el("span", {
+            className: "chart-row-value",
+            text: `${row.count} · ${Math.round(row.pct)}%`,
+          }),
+        ]),
+        el("div", { className: "bar-track" }, [fill]),
+      ]),
+    );
+  }
 
   container.append(
-    el("div", { className: "donut-wrap" }, [
-      donut,
-      el("div", { className: "donut-legend" }, [
-        el("div", { className: "legend-item" }, [
-          el("span", { className: "legend-dot blocked" }),
-          el("span", {
-            text: `Bloqueados: ${blocked} (${Math.round(blockedPct)}%)`,
-          }),
-        ]),
-        el("div", { className: "legend-item" }, [
-          el("span", { className: "legend-dot released" }),
-          el("span", {
-            text: `Liberados: ${released} (${total > 0 ? Math.round((released / total) * 100) : 0}%)`,
-          }),
-        ]),
-      ]),
-    ]),
+    el("p", {
+      className: "chart-total",
+      text: `${total} ticket${total === 1 ? "" : "s"} no total`,
+    }),
   );
 }
 
@@ -1906,7 +1886,7 @@ function renderEvalRun(run) {
     `${run.total_cases ?? results.length} casos`,
   ]
     .filter(Boolean)
-    .join(" • ");
+    .join(" · ");
   $("eval-meta").textContent = meta;
 
   const badge = $("eval-summary-badge");
@@ -1921,7 +1901,7 @@ function renderEvalRun(run) {
     }),
     el("span", {
       className: "eval-summary-meta",
-      text: `${passedCount}/${results.length || run.total_cases || 0} casos sem falhas • base: ${
+      text: `${passedCount}/${results.length || run.total_cases || 0} casos sem falhas · base: ${
         run.kb_id || "todas as bases"
       }`,
     }),
